@@ -1,0 +1,50 @@
+name: Install Khiops Core using pip
+description: Install Khiops Core with the use of pip
+inputs:
+  khiops-core-version:
+    description: Version of Khiops Core to install
+    required: true
+outputs:
+  venv-dir:
+    description: Path to created Python virtual environment
+    value: ${{ steps.create-venv.outputs.venv-dir }}
+runs:
+  using: composite
+  steps:
+    - name: Install Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.15'
+        check-latest: true
+
+    - name: Create virtual env
+      id: create-venv
+      shell: bash
+      run: |
+        VENV_DIR="$(mktemp -d)"
+        python -m venv "$VENV_DIR"
+        echo "venv-dir=$VENV_DIR" >> "$GITHUB_OUTPUT"
+        if [ "$RUNNER_OS" = 'Windows' ]; then
+          cd "$VENV_DIR/Scripts"
+          echo "$(pwd)" >> "$GITHUB_PATH"
+          echo "$(pwd -W)" >> "$GITHUB_PATH"
+        else
+          echo "$VENV_DIR/bin" >> "$GITHUB_PATH"
+        fi
+
+    - name: Install Khiops Core
+      shell: bash
+      env:
+        KHIOPS_CORE_VERSION: ${{ inputs.khiops-core-version }}
+      run: pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
+
+    - name: Add Intel MPI DLL to PATH [Windows]
+      if: runner.os == 'Windows'
+      shell: bash
+      env:
+        VENV_DIR: ${{ steps.create-venv.outputs.venv-dir }}
+      run: |
+        IMPI_DLL="$(find "$VENV_DIR" -type f -iname impi.dll -print -quit)"
+        [ "$IMPI_DLL" ] || { echo "impi.dll not found in '$VENV_DIR'" >&2 && exit 1; }
+        echo "Found impi.dll at '$IMPI_DLL'."
+        echo "$(realpath $(dirname "$IMPI_DLL"))" >> "$GITHUB_PATH"
