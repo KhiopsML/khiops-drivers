@@ -204,6 +204,9 @@ jobs:
     name: test-${{ matrix.driver }}-${{ matrix.pkg }}
     needs: build-cpack
     runs-on: ${{ matrix.host }}
+    environment:
+      name: azure
+      deployment: false
     container: ${{ matrix.img }}
     strategy:
       fail-fast: false
@@ -393,6 +396,9 @@ jobs:
     name: test-${{ matrix.driver }}-${{ matrix.os }}-${{ matrix.pkgformat }}
     needs: [build-python-sdist, build-python-wheel]
     runs-on: ${{ matrix.host }}
+    environment:
+      name: azure
+      deployment: false
     container: ${{ matrix.img }}
     strategy:
       fail-fast: false
