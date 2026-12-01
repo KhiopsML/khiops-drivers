@@ -236,12 +236,14 @@ jobs:
               apt-get update
               apt-get install -y curl
               KHIOPS_CORE_URL="https://github.com/KhiopsML/khiops/releases/download/${KHIOPS_CORE_VERSION}/khiops-core-openmpi_${KHIOPS_CORE_VERSION}-1-${VERSION_CODENAME}.$(dpkg --print-architecture).deb"
-              dpkg -i <(curl -fsSL "$KHIOPS_CORE_URL") || true
+              curl -fsSLo khiops-core.deb "$KHIOPS_CORE_URL" || true
+              dpkg -i khiops-core.deb || true
               apt-get -f install -y
             ;;
             rocky)
               KHIOPS_CORE_URL="https://github.com/KhiopsML/khiops/releases/download/${KHIOPS_CORE_VERSION}/khiops-core-openmpi-${KHIOPS_CORE_VERSION//-/_}-1.${PLATFORM_ID#platform:}.$(arch).rpm"
-              dnf install -y <(curl -fsSL "$KHIOPS_CORE_URL")
+              curl -fsSLo khiops-core.rpm "$KHIOPS_CORE_URL"
+              dnf install -y khiops-core.rpm
             ;;
           esac
 
