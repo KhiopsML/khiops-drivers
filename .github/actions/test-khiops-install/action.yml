@@ -25,12 +25,8 @@ runs:
           *) echo "Unknown driver '$DRIVER'" >&2 && exit 1;;
         esac
 
-        echo "> $KHIOPS -v"
         KHIOPS_V_OUTPUT="$($KHIOPS -v)" || { echo "::error::Error executing '$KHIOPS -v'" >&2 && exit 1; }
-        echo "$KHIOPS_V_OUTPUT"
         [ "$(echo "$KHIOPS_V_OUTPUT" | wc -l)" -eq 1 ] || { echo "::error::Unexpected output in '$KHIOPS -v'" >&2 && exit 1; }
 
-        echo "> $KHIOPS -s"
         KHIOPS_S_OUTPUT="$($KHIOPS -s)" || { echo "::error::Error executing '$KHIOPS -s'" >&2 && exit 1; }
-        echo "$KHIOPS_S_OUTPUT"
         [[ "$KHIOPS_S_OUTPUT" == *"$EXPECTED"* ]] || { echo "::error::Expected string '$EXPECTED' not found in '$KHIOPS -s' output" >&2 && exit 1; }
