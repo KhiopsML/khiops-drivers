@@ -485,6 +485,7 @@ jobs:
       - uses: ./.github/actions/test-driver-when-installed
         with:
           driver: ${{ matrix.driver }}
+          pkgtype: ${{ runner.os == 'Linux' && matrix.pkgformat || '' }}
           os-description: python-${{ matrix.os }}-${{ matrix.pkgformat }}
           azure_client_id: ${{ matrix.driver == 'azure' && github.ref_type != 'tag' && secrets.AZURE_CLIENT_ID || '' }}
           azure_tenant_id: ${{ matrix.driver == 'azure' && github.ref_type != 'tag' && secrets.AZURE_TENANT_ID || '' }}
