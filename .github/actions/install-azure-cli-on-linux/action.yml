@@ -1,0 +1,29 @@
+---
+name: Install Azure CLI on Linux
+description: Install Azure CLI on Linux; intended for Linux containers only since hosted-runners already have Azure CLI installed
+runs:
+  using: composite
+  steps:
+    - name: Install Azure CLI
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        command -v az && { echo "Azure CLI already installed; skipping."; exit 0; }
+        source /etc/os-release
+        case "$ID" in
+          debian|ubuntu)
+            export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y curl
+            curl -fsSL 'https://azurecliprod.blob.core.windows.net/$root/deb_install.sh' | bash
+          ;;
+          rocky)
+            EL_VERSION="${PLATFORM_ID#platform:el}"
+            case "$EL_VERSION" in
+              9) KEYFILE=microsoft.asc; RHELVERSION=9.0;;
+              10) KEYFILE=microsoft-2025.asc; RHELVERSION=10;;
+              *) echo "Unsupported OS version '$EL_VERSION'" >&2; exit 1;;
+            esac
+            rpm --import "https://packages.microsoft.com/keys/$KEYFILE"
+            dnf install -y "https://packages.microsoft.com/config/rhel/$RHELVERSION/packages-microsoft-prod.rpm"
+            dnf install -y azure-cli
+          ;;
+        esac

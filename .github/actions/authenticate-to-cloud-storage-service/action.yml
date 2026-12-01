@@ -52,6 +52,10 @@ runs:
           [[ "$AWS_ENDPOINT_URL" && "$AWS_ACCESS_KEY_ID" && "$AWS_SECRET_ACCESS_KEY" ]] || { echo "::error::Missing endpoint URL, access key ID or secret access key." >&2 && exit 1; }
         fi
 
+    - name: Install Azure CLI on Linux
+      if: inputs.driver == 'azure' && github.ref_type != 'tag' && runner.os == 'Linux'
+      uses: ./.github/actions/install-azure-cli-on-linux
+
     - name: Authenticate to Azure cloud services through WIF
       if: inputs.driver == 'azure' && github.ref_type != 'tag'
       uses: azure/login@v3

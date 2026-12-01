@@ -153,6 +153,10 @@ jobs:
 
       # === AZURE-SPECIFIC SECTION ===
 
+      - name: Install Azure CLI on Linux [Azure] [Linux]
+        if: matrix.driver == 'azure' && runner.os == 'Linux'
+        uses: ./.github/actions/install-azure-cli-on-linux
+
       # [Azure] [Linux] Populate emulated storage with test data.
       - name: Populate emulated storage with test data [Azure] [Linux]
         if: matrix.driver == 'azure' && runner.os == 'Linux'
