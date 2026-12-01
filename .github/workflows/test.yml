@@ -153,27 +153,16 @@ jobs:
 
       # === AZURE-SPECIFIC SECTION ===
 
-      # [Azure] [Debian/Ubuntu] Install Azure CLI.
-      - name: Install Azure CLI [Azure] [Debian/Ubuntu]
-        if: matrix.driver == 'azure' && (startsWith(matrix.container, 'debian') || startsWith(matrix.container, 'ubuntu'))
-        run: curl -fsSL 'https://azurecliprod.blob.core.windows.net/$root/deb_install.sh' | bash
-
-      # [Azure] [Rocky Linux] Install Azure CLI.
-      - name: Install Azure CLI [Azure] [Rocky Linux]
-        if: matrix.driver == 'azure' && startsWith(matrix.container, 'rockylinux')
-        run: |
-          rpm --import https://packages.microsoft.com/keys/microsoft-2025.asc
-          dnf install -y https://packages.microsoft.com/config/rhel/10/packages-microsoft-prod.rpm
-          dnf install -y azure-cli
-
       # [Azure] [Linux] Populate emulated storage with test data.
       - name: Populate emulated storage with test data [Azure] [Linux]
         if: matrix.driver == 'azure' && runner.os == 'Linux'
-        run: |
-          # Default Azurite connection string.
-          CONNSTR='DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;'
-          az storage container create -n data-test-khiops-driver-azure --connection-string "$CONNSTR"
-          az storage blob upload-batch --destination data-test-khiops-driver-azure/khiops_data --source "$PWD/khiops_data" --connection-string "$CONNSTR"
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            # Default Azurite connection string.
+            CONNSTR='DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;'
+            az storage container create -n data-test-khiops-driver-azure --connection-string "$CONNSTR"
+            az storage blob upload-batch --destination data-test-khiops-driver-azure/khiops_data --source "$PWD/khiops_data" --connection-string "$CONNSTR"
 
       # [Azure] [Linux] Test in debug configuration with emulated blob storage.
       - name: Test in debug config with emulated blob storage [Azure] [Linux]

@@ -4,10 +4,6 @@ inputs:
   driver:
     description: The driver to test ('azure', 'gcs', 's3')
     required: true
-  pkgtype:
-    description: The type of packaging system used on the system, used to install Azure CLI in Linux containers if selected driver is 'azure' ('deb', 'rpm', '')
-    required: false
-    default: ""
   os-description:
     description: OS description used to name artifacts
     required: true
@@ -51,7 +47,6 @@ runs:
       uses: ./.github/actions/authenticate-to-cloud-storage-service
       with:
         driver: ${{ inputs.driver }}
-        pkgtype: ${{ inputs.pkgtype }}
         azure_client_id: ${{ inputs.azure_client_id }}
         azure_tenant_id: ${{ inputs.azure_tenant_id }}
         azure_subscription_id: ${{ inputs.azure_subscription_id }}
