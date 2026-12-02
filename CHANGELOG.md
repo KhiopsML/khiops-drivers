@@ -12,16 +12,26 @@
 
 - Refactored the CI scripts.
 
-- Split the packaging so that each driver has its own DEB/RPM/pip/zip packages.
+- Split the packaging so that each driver has its own DEB/RPM/zip/Python packages.
 
-- The `test` CI workflow now runs its job on the latest version of each supported Linux distributions, in addition to macOS and Windows, instead of only running on Ubuntu, macOS and Windows.
+- Add caching of vcpkg cache in CI workflows.
 
-- The `package` CI workflow now tests the Python sdists and wheels on all supported OSes.
+- The `test` CI workflow now runs its job on each supported Linux distributions, in addition to macOS and Windows, instead of only running on Ubuntu, macOS and Windows.
+
+- The `package` CI workflow now tests the Python sdists (on all supported OSes), and also tests the Python wheels on all supported OSes.
+
+  > Previously, the Python sdists were not tested, and the Python wheels were tested on macOS and Windows properly but only on a small subset of the supported Linux distributions.
 
 - (Azure driver) Fixed the generation of URLs that include SAS tokens.
   These URLs are used when using concat and multifile composition with a connection string.
   It somehow worked fine previously but broke recently for an unknown reason.
   The fix consists of checking if the token (which is an URL query string) already starts with a question mark, and if it is the case, we don't insert another question mark between the URL and the query string.
+
+- Removed the (unnecessary) S3 driver's vcpkg overlays.
+
+- On Windows, the S3 driver's dependencies are now linked statically into the driver.
+
+  > Previously, on Windows, the dependencies of the S3 driver were provided as shared libraries (DLLs) next to the driver's DLL.
 
 - Removed generation of Debian 11 Bullseye package because Debian 11 is end-of-life.
 
@@ -35,7 +45,7 @@
 
 - Package generation now starts by checking the version number.
 
-  > We check that the version number is in the file *src/khiops_driver_common/version.hpp*.
+  > We check that the version number is in the file `src/khiops_driver_common/version.hpp`.
   > Moreover, if we are on a tag, we check that the tag name is equal to the version number that is in the file.
 
 - Custom artifact display (job `artifacts-summary` of workflow `package.yml`) has been removed for simplicity.

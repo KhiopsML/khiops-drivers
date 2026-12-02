@@ -1,0 +1,110 @@
+---
+# Enables faster workflows by caching the vcpkg cache.
+#
+# It is important to remember that, what we are caching in this action, is actually already a cache.
+# This is why it is not that important to track every environment or configuration variable in order
+# to avoid fetching the wrong dependency binaries: it is already managed by vcpkg.
+#
+# However, having cache entries as close as possible to our current environment and configuration is
+# better, since it means that fewer dependency libraries may need to be compiled.
+# Therefore, we keep track of the driver and the OS.
+#
+# For each driver-OS pair, we save the vcpkg cache into cache max once per hour.
+# This avoids to save the vcpkg cache data each time this workflow is executed for the same driver-OS
+# pair. Additionally, we know that, for one driver-OS pair, we will save the vcpkg cache to cache
+# once for the hour of this workflow run.
+# This keeps the cache up-to-date so that we do not only keep one cache entry (for one driver-OS
+# pair) that may be three-year old and obsolete (for example if the vcpkg submodule now points to a
+# newer commit with updated dependency libraries).
+#
+# The vcpkg caches contained in the cache entries then should normally grow as we fetch them as
+# fallbacks (that is, the cache entry of the current hour for the current driver-OS pair is missing).
+# This is because we fetch a fallback cache entry for our driver-OS pair, we compile the dependencies
+# that need to be compiled (new dependencies) or recompiled (new configuration), and we contribute
+# back by saving this new, larger vcpkg cache, to the cache with the driver-OS pair and the current
+# hour as the cache entry identifier (key).
+#
+# There are multiple restore keys, that are cache key prefixes, and that are processed in order.
+#
+# Example scenario with multiple cases:
+#
+#   > "The current job is about the GCS driver, and it is running on Ubuntu 26.04 (AMD64),
+#      on the first day of December of year 2026, at 02:48 PM UTC (14:48 UTC)."
+#
+#   1. We look for a cache entry with key 'vcpkg-cache--gcs--ubuntu-26.04--2026-12-01:14'.
+#      If we find one, we fetch it. It is the same driver, same OS, same hour: it is very
+#      likely that this vcpkg cache already contains all the dependency binaries that we
+#      need. Because we found a cache entry with the right key (the main key, not just a
+#      restore key), it is a "cache hit". Because of that, we will not contribute back to
+#      the cache. Remember, it helps us avoiding to update the cache of a specific
+#      driver-OS pair more than once an hour in order to avoid that upload time.
+#
+#   2. If we did not find a cache entry with a key equal to our main key, we fall back to
+#      the restore keys. This means that we will contribute back to the cache, should the
+#      job succeed. So, first restore key: we look for the most recent cache entry
+#      prefixed by 'vcpkg-cache--gcs--ubuntu-26.04--'. If we find one, great, we fetch it,
+#      it is probably exactly or close to what we need, so no or few dependencies will
+#      have to be compiled. Then, we add a new cache entry, identified by the key
+#      'vcpkg-cache--gcs--ubuntu-26.04--2026-12-01:14' (the one that we looked for in the
+#      first place), so that every job run for the same driver-OS pair before 03:00 PM UTC
+#      (15:00 UTC) will only perform step 1 because they will use that new cache entry.
+#
+#   3. If we did not find a cache entry with a key starting with
+#      'vcpkg-cache--gcs--ubuntu-26.04--', we take the next restore key, and look for the
+#      most recent cache entry identified by a key prefixed by 'vcpkg-cache--gcs--'. We
+#      may find a cache entry with a key like
+#      'vcpkg-cache--gcs--ubuntu-24.04--2026-11-20:16', in which case the vcpkg cache may
+#      be close enough to our needs: it is another OS but it is just another version of
+#      Ubuntu and the dependency binaries might be the same. If we find a cache entry for
+#      Windows, obviously, it will not be compatible at all, but at least we tried. In any
+#      case (of a found cache entry), we compile only what is needed, and contribute back
+#      to the cache with a new entry.
+#
+#   4. If we did not find a cache entry with a key starting with 'vcpkg-cache--gcs--', we
+#      take the next, and last, restore key. So we look for the most recent cache entry
+#      identified by a key prefixed by 'vcpkg-cache--'. If we find one, we fetch that
+#      cache entry, we build upon it, and contribute back to the cache in case of job
+#      success. Because we came to use that restore key (that prefix), it means that we
+#      did not find a cache entry for the GCS driver. And since the drivers may reference
+#      different vcpkg commits (as Git submodules), it is likely that the cache entry we
+#      found will not be compatible at all. But we still try.
+#
+#   5. If we did not even find a cache entry with a key starting with 'vcpkg-cache--',
+#      well, it means that we never contributed to the cache. That is to say, our job has
+#      never succeeded, for any driver-OS pair. This is what happens for the first
+#      workflow run, of course. Anyway, this will be our first contribution to the cache,
+#      and this new entry will be identified by the key
+#      'vcpkg-cache--gcs--ubuntu-24.04--2026-11-20:16'.
+
+name: Restore/save vcpkg cache from/to cache
+description: Restore vcpkg cache from cache or save it to cache; save to cache max once per hour per driver-OS configuration
+inputs:
+  driver:
+    description: The name of the driver among 'azure', 'gcs', 's3'
+    required: true
+  os:
+    description: The name of the OS like 'ubuntu-26.04-arm' or 'rockylinux-10'
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Get path to vcpkg cache directory
+      id: get-path
+      shell: bash
+      run: echo "path=$HOME/.cache/vcpkg" >> "$GITHUB_OUTPUT"
+
+    - name: Get date
+      id: get-date
+      shell: bash
+      run: echo "date=$(date -u +%Y-%m-%d:%H)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore/save vcpkg from/to cache
+      uses: actions/cache@v6
+      with:
+        path: ${{ steps.get-path.outputs.path }}
+        # For explanations on caching and key matching, see the comments at the top of the file.
+        key: vcpkg-cache--${{ inputs.driver }}--${{ inputs.os }}--${{ steps.get-date.outputs.date }}
+        restore-keys: |
+          vcpkg-cache--${{ inputs.driver }}--${{ inputs.os }}--
+          vcpkg-cache--${{ inputs.driver }}--
+          vcpkg-cache--

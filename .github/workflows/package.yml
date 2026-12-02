@@ -83,18 +83,18 @@ jobs:
           - rockylinux10-rpm
           - windows-zip
         include:
-          - {pkg: debian12-deb      , host: ubuntu-26.04       , img: debian:12    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian12:latest       , pkgformat: deb}
-          - {pkg: debian13-deb      , host: ubuntu-26.04       , img: debian:13    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian13:latest       , pkgformat: deb}
-          - {pkg: ubuntu20.04-deb   , host: ubuntu-26.04       , img: ubuntu:20.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu20.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu22.04-deb   , host: ubuntu-26.04       , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu24.04-deb   , host: ubuntu-26.04       , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu26.04-deb   , host: ubuntu-26.04       , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu22.04arm-deb, host: ubuntu-26.04-arm   , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04-arm:latest, pkgformat: deb}
-          - {pkg: ubuntu24.04arm-deb, host: ubuntu-26.04-arm   , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04-arm:latest, pkgformat: deb}
-          - {pkg: ubuntu26.04arm-deb, host: ubuntu-26.04-arm   , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04-arm:latest, pkgformat: deb}
-          - {pkg: rockylinux9-rpm   , host: ubuntu-26.04       , img: rockylinux:9 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky9:latest         , pkgformat: rpm}
-          - {pkg: rockylinux10-rpm  , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
-          - {pkg: windows-zip       , host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
+          - {pkg: debian-12-deb         , host: ubuntu-26.04       , img: debian:12    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian12:latest       , pkgformat: deb}
+          - {pkg: debian-13-deb         , host: ubuntu-26.04       , img: debian:13    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian13:latest       , pkgformat: deb}
+          - {pkg: ubuntu-20.04-deb      , host: ubuntu-26.04       , img: ubuntu:20.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu20.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu-22.04-deb      , host: ubuntu-26.04       , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu-24.04-deb      , host: ubuntu-26.04       , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu-26.04-deb      , host: ubuntu-26.04       , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu-22.04-arm-deb  , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04-arm:latest, pkgformat: deb}
+          - {pkg: ubuntu-24.04-arm-deb  , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04-arm:latest, pkgformat: deb}
+          - {pkg: ubuntu-26.04-arm-deb  , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04-arm:latest, pkgformat: deb}
+          - {pkg: rockylinux-9-rpm      , host: ubuntu-26.04       , img: rockylinux:9 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky9:latest         , pkgformat: rpm}
+          - {pkg: rockylinux-10-rpm     , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
+          - {pkg: windows-2025vs2026-zip, host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
     steps:
       - &export-linux-os-identification
         name: Export OS identification
