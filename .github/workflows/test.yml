@@ -153,7 +153,6 @@ jobs:
         env:
           VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
 
-
       # === AZURE-SPECIFIC SECTION ===
 
       - name: Install Azure CLI on Linux [Azure] [Linux]
@@ -196,19 +195,17 @@ jobs:
           AZURE_STORAGE_CONNECTION_STRING: '${{ secrets.AZURE_CONNECTION_STRING }}'
           CTEST_PARALLEL_LEVEL: ''
 
-      # [Azure] Not on a tag => authenticate to cloud services using Workload Identity Federation.
-      - name: Authenticate to cloud services using WIF [Azure]
-        if: matrix.driver == 'azure' && github.ref_type != 'tag'
-        uses: azure/login@v2.3.0
+      - name: Authenticate to cloud storage service
+        uses: ./.github/actions/authenticate-to-cloud-storage-service
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      # [Azure] On a tag => authenticate to cloud services using a connection string environment variable.
-      - name: Authenticate to cloud services using connection string [Azure]
-        if: matrix.driver == 'azure' && github.ref_type == 'tag'
-        run: echo "AZURE_STORAGE_CONNECTION_STRING=${{ secrets.AZURE_CONNECTION_STRING }}" >> "$GITHUB_ENV"
+          driver: ${{ matrix.driver }}
+          azure_client_id: ${{ matrix.driver == 'azure' && github.ref_type != 'tag' && secrets.AZURE_CLIENT_ID || '' }}
+          azure_tenant_id: ${{ matrix.driver == 'azure' && github.ref_type != 'tag' && secrets.AZURE_TENANT_ID || '' }}
+          azure_subscription_id: ${{ matrix.driver == 'azure' && github.ref_type != 'tag' && secrets.AZURE_SUBSCRIPTION_ID || '' }}
+          azure_connection_string: ${{ matrix.driver == 'azure' && github.ref_type == 'tag' && secrets.AZURE_CONNECTION_STRING || '' }}
+          aws_endpoint_url: ${{ matrix.driver == 's3' && vars.AWS_ENDPOINT_URL || '' }}
+          aws_access_key_id: ${{ matrix.driver == 's3' && secrets.AWS_ACCESS_KEY_ID || '' }}
+          aws_secret_access_key: ${{ matrix.driver == 's3' && secrets.AWS_SECRET_ACCESS_KEY || '' }}
 
       # [Azure] Test in release configuration with cloud blob storage.
       - name: Test in release config with cloud blob storage [Azure]
@@ -231,29 +228,6 @@ jobs:
         env:
           CTEST_PARALLEL_LEVEL: ''
           VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
-
-
-      # === GCS-SPECIFIC SECTION ===
-
-      # [GCS] Authenticate to cloud services.
-      - name: Authenticate to cloud services [GCS]
-        if: matrix.driver == 'gcs'
-        uses: google-github-actions/auth@v2
-        with:
-          service_account: 'khiops-gcs-driver-test-sa@ino-olr-dak-ideal-sbx.iam.gserviceaccount.com'
-          workload_identity_provider: 'projects/322269704080/locations/global/workloadIdentityPools/github/providers/my-repo'
-      
-
-      # === S3-SPECIFIC SECTION ===
-
-      # [S3] Authenticate to cloud services.
-      - name: Authenticate to cloud services [S3]
-        if: matrix.driver == 's3'
-        run: |
-          echo "AWS_ENDPOINT_URL=${{ vars.AWS_ENDPOINT_URL }}" >> "$GITHUB_ENV"
-          echo "AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}" >> "$GITHUB_ENV"
-          echo "AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}" >> "$GITHUB_ENV"
-
 
       # === GCS/S3-SPECIFIC SECTION ===
 
