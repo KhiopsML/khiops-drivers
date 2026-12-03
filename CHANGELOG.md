@@ -16,11 +16,17 @@
 
 - Add caching of vcpkg cache in CI workflows.
 
+- The `test` CI workflow now uploads test results of debug configuration in addition to release configuration results.
+
+  > Previously, only results of release configuration tests were uploaded.
+
 - The `test` CI workflow now runs its job on each supported Linux distributions, in addition to macOS and Windows, instead of only running on Ubuntu, macOS and Windows.
 
 - The `package` CI workflow now tests the Python sdists (on all supported OSes), and also tests the Python wheels on all supported OSes.
 
   > Previously, the Python sdists were not tested, and the Python wheels were tested on macOS and Windows properly but only on a small subset of the supported Linux distributions.
+
+- (Azure driver) Removed support for Azurite storage service emulator.
 
 - (Azure driver) Fixed the generation of URLs that include SAS tokens.
   These URLs are used when using concat and multifile composition with a connection string.
