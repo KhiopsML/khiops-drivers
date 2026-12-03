@@ -204,13 +204,13 @@ jobs:
     name: test-${{ matrix.driver }}-${{ matrix.pkg }}
     needs: build-cpack
     runs-on: ${{ matrix.host }}
-    environment:
-      name: azure
-      deployment: false
     container: ${{ matrix.img }}
     strategy:
       fail-fast: false
       matrix: *cpack-matrix
+    environment:
+      name: azure
+      deployment: false
     permissions:
       contents: read
       packages: read
@@ -397,9 +397,6 @@ jobs:
     name: test-${{ matrix.driver }}-${{ matrix.os }}-${{ matrix.pkgformat }}
     needs: [build-python-sdist, build-python-wheel]
     runs-on: ${{ matrix.host }}
-    environment:
-      name: azure
-      deployment: false
     container: ${{ matrix.img }}
     strategy:
       fail-fast: false
@@ -434,6 +431,9 @@ jobs:
           - {os: rockylinux10 , host: ubuntu-26.04       , img: rockylinux:10, wheel: linux-wheel   }
           - {os: macos        , host: macos-26           , img: null         , wheel: macos-wheel   }
           - {os: windows      , host: windows-2025-vs2026, img: null         , wheel: windows-wheel }
+    environment:
+      name: azure
+      deployment: false
     permissions:
       contents: read
       id-token: write

@@ -63,6 +63,9 @@ jobs:
           - {os: macos        , host: macos-latest    , container: null         }
           - {os: macosintel   , host: macos-26-intel  , container: null         }
           - {os: windows      , host: windows-latest  , container: null         }
+    environment:
+      name: azure
+      deployment: false
     permissions:
       # These permissions are, at least, needed to authenticate to cloud services.
       contents: read
