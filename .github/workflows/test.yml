@@ -99,7 +99,7 @@ jobs:
               apt-get install -y unzip git pkg-config curl zip build-essential
             ;;
             rocky)
-              dnf install -y unzip git pkg-config curl zip gcc gcc-c++ glibc-devel perl libasan libubsan libatomic
+              dnf install -y unzip git pkg-config zip gcc gcc-c++ glibc-devel perl libasan libubsan libatomic
               echo "$(dirname "$(command -v git)")" >> "$GITHUB_PATH"
             ;;
           esac
