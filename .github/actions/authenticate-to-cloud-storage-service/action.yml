@@ -64,6 +64,18 @@ runs:
         tenant-id: ${{ inputs.azure_tenant_id }}
         subscription-id: ${{ inputs.azure_subscription_id }}
 
+    # The Azure driver uses the Azure SDK, which in turn executes the Azure CLI as a subprocess.
+    # However, the SDK does not transmit the whole environment (env vars), into which it is executing, to the Azure CLI subprocess.
+    # The subprocess does not receive the HOME that is set by GitHub Actions, nor does it receive AZURE_CONFIG_DIR which would have
+    # allowed us to fix this problem simply.
+    # So, we create a $HOME/.azure directory, and then, a symbolic link /root/.azure, pointing to $HOME/.azure .
+    # The Azure CLI subprocess executed by the SDK will still use the path /root/.azure, but will find $HOME/.azure where the azure/login
+    # action would have done its task.
+    - name: Fix Azure config dir path
+      if: inputs.driver == 'azure' && github.ref_type != 'tag' && runner.os == 'Linux'
+      shell: bash
+      run: mkdir -vp "$HOME/.azure"; ln -vsT "$HOME/.azure" /root/.azure
+
     - name: Authenticate to Azure cloud services through connection string env var
       if: inputs.driver == 'azure' && github.ref_type == 'tag'
       shell: bash
