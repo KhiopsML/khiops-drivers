@@ -2,42 +2,9 @@
 
 ## v0.0.40 - YYYY-MM-DD
 
-- Cleaned/refactored the CMake code.
-
-- Removed unused CI workflow `hosted-pure-workflow.yml`.
-
-- Renamed CI workflow `hosted-ninja-vcpkg_submod` to `test`.
-
-- Renamed CI workflow `packaging` to `package`.
-
-- Refactored the CI scripts.
+### Packaging
 
 - Split the packaging so that each driver has its own DEB/RPM/zip/Python packages.
-
-- Add caching of vcpkg cache in CI workflows.
-
-- The `test` CI workflow now uploads test results of debug configuration in addition to release configuration results.
-
-  > Previously, only results of release configuration tests were uploaded.
-
-- The `test` CI workflow now runs its job on each supported Linux distributions, in addition to macOS and Windows, instead of only running on Ubuntu, macOS and Windows.
-
-- The `package` CI workflow now tests the Python sdists (on all supported OSes), and also tests the Python wheels on all supported OSes.
-
-  > Previously, the Python sdists were not tested, and the Python wheels were tested on macOS and Windows properly but only on a small subset of the supported Linux distributions.
-
-- (Azure driver) Removed support for Azurite storage service emulator.
-
-- (Azure driver) Fixed the generation of URLs that include SAS tokens.
-  These URLs are used when using concat and multifile composition with a connection string.
-  It somehow worked fine previously but broke recently for an unknown reason.
-  The fix consists of checking if the token (which is an URL query string) already starts with a question mark, and if it is the case, we don't insert another question mark between the URL and the query string.
-
-- Removed the (unnecessary) S3 driver's vcpkg overlays.
-
-- On Windows, the S3 driver's dependencies are now linked statically into the driver.
-
-  > Previously, on Windows, the dependencies of the S3 driver were provided as shared libraries (DLLs) next to the driver's DLL.
 
 - Removed generation of Debian 11 Bullseye package because Debian 11 is end-of-life.
 
@@ -46,6 +13,54 @@
 - Fixed support for suffixed version numbers (for example: `0.0.32-a.1`).
 
   > Previously, suffixes were allowed, but, with the exception of Python packaging, they were removed from the package version numbers.
+
+- The Python packages do not require a specific Python version anymore (since the driver libraries are written in C++).
+
+- The binary Python packages (wheels) are now built in environments using CPython 3.11 instead of CPython 3.9.
+
+- Updated the *scikit-build-core* build system used to generate the Python packages.
+
+### Features
+
+- (Azure) Removed support for Azurite storage service emulator.
+
+### Fixes
+
+- (Azure) Fixed the generation of URLs that include SAS tokens.
+
+  > These URLs are used when using concat and multifile composition with a connection string.
+  > It somehow worked fine previously but broke recently for an unknown reason.
+  > The fix consists of checking if the token (which is an URL query string) already starts with a question mark, and if it is the case, we don't insert another question mark between the URL and the query string.
+
+### CMake
+
+- Cleaned/refactored the CMake code.
+
+- On Windows, the S3 driver's dependencies are now linked statically into the driver.
+
+  > Previously, on Windows, the dependencies of the S3 driver were provided as shared libraries (DLLs) next to the driver's DLL.
+
+### CI
+
+- Removed unused workflow `hosted-pure-workflow.yml`.
+
+- Renamed workflow `hosted-ninja-vcpkg_submod` to `test`.
+
+- Renamed workflow `packaging` to `package`.
+
+- Refactored the CI scripts.
+
+- Add caching of vcpkg cache.
+
+- The `test` workflow now uploads test results of debug configuration in addition to release configuration results.
+
+  > Previously, only results of release configuration tests were uploaded.
+
+- The `test` workflow now runs its job on each supported Linux distributions, in addition to macOS and Windows, instead of only running on Ubuntu, macOS and Windows.
+
+- The `package` workflow now tests the Python sdists (on all supported OSes), and also tests the Python wheels on all supported OSes.
+
+  > Previously, the Python sdists were not tested, and the Python wheels were tested on macOS and Windows properly but only on a small subset of the supported Linux distributions.
 
 - The container images used to run DEB and RPM package tests (job `test-cpack` of workflow `package.yml`) are now generic images instead of specific KhiopsML build images.
 
@@ -56,16 +71,14 @@
 
 - Custom artifact display (job `artifacts-summary` of workflow `package.yml`) has been removed for simplicity.
 
-- The Python packages do not require a specific Python version anymore (since the driver libraries are written in C++).
-
-- The binary Python packages (wheels) are now built in environments using CPython 3.11 instead of CPython 3.9.
-
-- Updated the *scikit-build-core* build system used to generate the Python packages.
-
 - Updated all GitHub actions which had a newer version available.
 
-- Updated the Python version used in CI jobs of the `package.yml` workflow to `3.15`, automatically using the latest patch release.
+- Updated the Python version used in jobs of the `package.yml` workflow to `3.15`, automatically using the latest patch release.
 
   > Python is used in the `test-python` job to create a virtual environment and to install Khiops Core and Khiops drivers.
 
   > Python is used on Windows in the `test-cpack` job to create a virtual environment and to install Khiops Core.
+
+### vcpkg
+
+- Removed the (unnecessary) S3 driver's vcpkg overlays.
