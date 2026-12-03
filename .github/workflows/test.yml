@@ -160,13 +160,11 @@ jobs:
       # [Azure] [Linux] Populate emulated storage with test data.
       - name: Populate emulated storage with test data [Azure] [Linux]
         if: matrix.driver == 'azure' && runner.os == 'Linux'
-        uses: azure/cli@v2
-        with:
-          inlineScript: |
-            # Default Azurite connection string.
-            CONNSTR='DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;'
-            az storage container create -n data-test-khiops-driver-azure --connection-string "$CONNSTR"
-            az storage blob upload-batch --destination data-test-khiops-driver-azure/khiops_data --source "$PWD/khiops_data" --connection-string "$CONNSTR"
+        run: |
+          # Default Azurite connection string.
+          CONNSTR='DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;'
+          az storage container create -n data-test-khiops-driver-azure --connection-string "$CONNSTR"
+          az storage blob upload-batch --destination data-test-khiops-driver-azure/khiops_data --source "$PWD/khiops_data" --connection-string "$CONNSTR"
 
       # [Azure] [Linux] Test in debug configuration with emulated blob storage.
       - name: Test in debug config with emulated blob storage [Azure] [Linux]
