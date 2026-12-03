@@ -72,7 +72,6 @@ jobs:
       id-token: write
 
     steps:
-
       # === DRIVER-AGNOSTIC SECTION ===
 
       # [Debian/Ubuntu] Install tools needed to compile, and install and run Azurite storage emulator.

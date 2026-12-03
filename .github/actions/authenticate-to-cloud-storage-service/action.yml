@@ -56,25 +56,27 @@ runs:
       if: inputs.driver == 'azure' && github.ref_type != 'tag' && runner.os == 'Linux'
       uses: ./.github/actions/install-azure-cli-on-linux
 
+    # Explanations are in the documentation.
+    - name: Get Azure configuration directory path
+      id: get-azure-config-dir-path
+      shell: bash
+      run: |
+        case "$RUNNER_OS" in
+          Linux|macOS) AZURE_CONFIG_DIR_PATH="$(env -u HOME bash -c 'echo -n ~')/.azure";;
+          Windows) AZURE_CONFIG_DIR_PATH="$USERPROFILE\\.azure";;
+        esac
+        echo "AZURE_CONFIG_DIR for action azure/login: '$AZURE_CONFIG_DIR_PATH'"
+        echo "path=$AZURE_CONFIG_DIR_PATH" >> "$GITHUB_OUTPUT"
+
     - name: Authenticate to Azure cloud services through WIF
       if: inputs.driver == 'azure' && github.ref_type != 'tag'
       uses: azure/login@v3
+      env:
+        AZURE_CONFIG_DIR: ${{ steps.get-azure-config-dir-path.outputs.path }}
       with:
         client-id: ${{ inputs.azure_client_id }}
         tenant-id: ${{ inputs.azure_tenant_id }}
         subscription-id: ${{ inputs.azure_subscription_id }}
-
-    # The Azure driver uses the Azure SDK, which in turn executes the Azure CLI as a subprocess.
-    # However, the SDK does not transmit the whole environment (env vars), into which it is executing, to the Azure CLI subprocess.
-    # The subprocess does not receive the HOME that is set by GitHub Actions, nor does it receive AZURE_CONFIG_DIR which would have
-    # allowed us to fix this problem simply.
-    # So, we create a $HOME/.azure directory, and then, a symbolic link /root/.azure, pointing to $HOME/.azure .
-    # The Azure CLI subprocess executed by the SDK will still use the path /root/.azure, but will find $HOME/.azure where the azure/login
-    # action would have done its task.
-    - name: Fix Azure config dir path
-      if: inputs.driver == 'azure' && github.ref_type != 'tag' && runner.os == 'Linux'
-      shell: bash
-      run: mkdir -vp "$HOME/.azure"; ln -vsT "$HOME/.azure" /root/.azure
 
     - name: Authenticate to Azure cloud services through connection string env var
       if: inputs.driver == 'azure' && github.ref_type == 'tag'
@@ -94,7 +96,7 @@ runs:
       if: inputs.driver == 's3'
       shell: bash
       env:
-        AWS_ENDPOINT_URL: ${{ inputs.AWS_ENDPOINT_URL }}
+        AWS_ENDPOINT_URL: ${{ inputs.aws_endpoint_url }}
         AWS_ACCESS_KEY_ID: ${{ inputs.aws_access_key_id }}
         AWS_SECRET_ACCESS_KEY: ${{ inputs.aws_secret_access_key }}
       run: |
