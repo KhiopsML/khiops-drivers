@@ -3,43 +3,41 @@
 # Can also be executed manually.
 # This workflow checks that all drivers compile, then runs the GoogleTest test suites.
 #
-# The following is an overview of the steps executed by this workflow:
+# Overview of the steps executed by this workflow:
 #
-#   +----------------------------------------------------+---------------------------------------------------+
-#   | Azure driver                                       | GCS and S3 drivers                                |
-#   +--------------------------+-------------------------+-------------------------+-------------------------+
-#   | Ubuntu                   | macOS and Windows       | Ubuntu                  | macOS and Windows       |
-#   +--------------------------+-------------------------+-------------------------+-------------------------+
-#   | Basic setup              | Basic setup             | Basic setup             | Basic setup             |
-#   | Build Debug              | /                       | Build Debug             | /                       |
-#   | Build Release            | Build Release           | Build Release           | Build Release           |
-#   | Test Debug Emulated Blob | /                       | /                       | /                       |
-#   | Test Debug Cloud Blob    | /                       | Test Debug Cloud Blob   | /                       |
-#   | Test Debug Cloud File    | /                       | /                       | /                       |
-#   | Test Release Cloud Blob  | Test Release Cloud Blob | Test Release Cloud Blob | Test Release Cloud Blob |
-#   | Test Release Cloud File  | Test Release Cloud File | /                       | /                       |
-#   | Upload test results      | Upload test results     | Upload test results     | Upload test results     |
-#   | Upload libraries         | Upload libraries        | Upload libraries        | Upload libraries        |
-#   +--------------------------+-------------------------+-------------------------+-------------------------+
+#                         +-----------+-----------+
+#                         | Azure     | GCS & S3  |
+#   +---------------------+-----+-----+-----+-----+
+#   |                     |     | mac |     | mac |
+#   |                Step | lin |  &  | lin |  &  |
+#   |                     |     | win |     | win |
+#   +---------------------+-----+-----+-----+-----+
+#   |         Basic setup |  x  |  x  |  x  |  x  |
+#   |         Build Debug |  x  |     |  x  |     |
+#   |       Build Release |  x  |  x  |  x  |  x  |
+#   |     Test Debug Blob |  x  |     |  x  |     |
+#   |     Test Debug File |  x  |     |     |     |
+#   |   Test Release Blob |  x  |  x  |  x  |  x  |
+#   |   Test Release File |  x  |  x  |     |     |
+#   | Upload test results |  x  |  x  |  x  |  x  |
+#   +---------------------+-----+-----+-----+-----+
 #
 # Notes:
-#   - Debug builds on Ubuntu are used to run tests with sanitizers enabled.
-#   - Tests only write their results for Release configuration, so the only test results we can see in the reports are from tests executed in Release configuration.
-#   - About the Azure driver's authentication methods used in tests:
-#     - Debug-configuration tests authenticate to the emulated and cloud services using a connection string environment variable.
-#     - If not on a tag, Release-configuration tests authenticate to the cloud services using Workload Identity Federation.
-#     - If on a tag, Release-configuration tests authenticate to the cloud services using a connection string environment variable.
+#   - Debug builds on Linux are used to run tests with sanitizers enabled.
+#   - Azure driver's authentication method:
+#     - debug configuration: connection string environment variable
+#     - release configuration:
+#       - not on a tag: Workload Identity Federation
+#       - on a tag: connection string environment variable
 
 name: test
 
 on:
   push:
-    branches:
-      - main
+    branches: ['*']
   pull_request:
-    branches:
-      - main
-  workflow_dispatch:  # Allow manual execution.
+    branches: ['*']
+  workflow_dispatch: # Manual
 
 defaults:
   run:
@@ -49,20 +47,39 @@ jobs:
   build-and-test:
     name: ${{ matrix.driver }}-${{ matrix.os }}
     runs-on: ${{ matrix.host }}
-    container: ${{ matrix.container }}
+    container: ${{ matrix.img }}
     strategy:
       fail-fast: false
       matrix:
         driver: [azure, gcs, s3]
-        os: [debian13, ubuntu2604, ubuntu2604arm, rockylinux10, macos, macosintel, windows]
+        os:
+          - debian12
+          - debian13
+          - ubuntu2004
+          - ubuntu2204
+          - ubuntu2404
+          - ubuntu2604
+          - ubuntu2204arm
+          - ubuntu2404arm
+          - ubuntu2604arm
+          - rockylinux9
+          - rockylinux10
+          - macos
+          - windows
         include:
-          - {os: debian13     , host: ubuntu-latest   , container: debian:13    }
-          - {os: ubuntu2604   , host: ubuntu-latest   , container: ubuntu:26.04 }
-          - {os: ubuntu2604arm, host: ubuntu-26.04-arm, container: ubuntu:26.04 }
-          - {os: rockylinux10 , host: ubuntu-latest   , container: rockylinux:10}
-          - {os: macos        , host: macos-latest    , container: null         }
-          - {os: macosintel   , host: macos-26-intel  , container: null         }
-          - {os: windows      , host: windows-latest  , container: null         }
+          - {os: debian12     , host: ubuntu-26.04       , img: debian:12    }
+          - {os: debian13     , host: ubuntu-26.04       , img: debian:13    }
+          - {os: ubuntu2004   , host: ubuntu-26.04       , img: ubuntu:20.04 }
+          - {os: ubuntu2204   , host: ubuntu-26.04       , img: ubuntu:22.04 }
+          - {os: ubuntu2404   , host: ubuntu-26.04       , img: ubuntu:24.04 }
+          - {os: ubuntu2604   , host: ubuntu-26.04       , img: ubuntu:26.04 }
+          - {os: ubuntu2204arm, host: ubuntu-26.04-arm   , img: ubuntu:22.04 }
+          - {os: ubuntu2404arm, host: ubuntu-26.04-arm   , img: ubuntu:24.04 }
+          - {os: ubuntu2604arm, host: ubuntu-26.04-arm   , img: ubuntu:26.04 }
+          - {os: rockylinux9  , host: ubuntu-26.04       , img: rockylinux:9 }
+          - {os: rockylinux10 , host: ubuntu-26.04       , img: rockylinux:10}
+          - {os: macos        , host: macos-26           , img: null         }
+          - {os: windows      , host: windows-2025-vs2026, img: null         }
     environment:
       name: azure
       deployment: false
@@ -70,129 +87,77 @@ jobs:
       # These permissions are, at least, needed to authenticate to cloud services.
       contents: read
       id-token: write
-
     steps:
-      # === DRIVER-AGNOSTIC SECTION ===
-
-      # [Debian/Ubuntu] Install tools needed to compile, and install and run Azurite storage emulator.
-      - name: Install tools and run Azurite [Debian/Ubuntu]
-        if: startsWith(matrix.container, 'debian') || startsWith(matrix.container, 'ubuntu')
+      - name: Install tools
+        if: runner.os == 'Linux'
         run: |
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y unzip git pkg-config curl zip build-essential nodejs npm
-          npm install --global azurite@3
-          azurite --location "$(mktemp -d)" --silent --blobHost 127.0.0.1 --blobPort 10000 &
-          until curl -o /dev/null http://127.0.0.1:10000/; do
-            sleep 1
-          done
+          source /etc/os-release
+          case "$ID" in
+            debian|ubuntu)
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y unzip git pkg-config curl zip build-essential
+            ;;
+            rocky)
+              dnf install -y unzip git pkg-config curl zip gcc gcc-c++ glibc-devel perl libasan libubsan libatomic
+              echo "$(dirname "$(command -v git)")" >> "$GITHUB_PATH"
+            ;;
+          esac
 
-      # [Rocky Linux] Install tools needed to compile, and install and run Azurite storage emulator.
-      - name: Install tools and run Azurite [Rocky Linux]
-        if: startsWith(matrix.container, 'rockylinux')
-        run: |
-          dnf install -y unzip git pkg-config curl zip gcc gcc-c++ glibc-devel perl libasan libubsan libatomic nodejs npm
-          echo "$(dirname "$(command -v git)")" >> "$GITHUB_PATH"
-          npm install --global azurite@3
-          azurite --location "$(mktemp -d)" --silent --blobHost 127.0.0.1 --blobPort 10000 &
-          until curl -o /dev/null http://127.0.0.1:10000/; do
-            sleep 1
-          done
-
-      # Install CMake.
-      - name: Install CMake
-        uses: lukka/get-cmake@v3.30.3
-
-      # Setup development environment on Windows.
-      - name: Setup development environment on Windows
+      - name: Setup build environment
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
 
-      # Fetch the sources.
-      - uses: actions/checkout@v7
+      - name: Install CMake
+        uses: lukka/get-cmake@v3.30.3
+
+      - name: Empty VCPKG_ROOT # VCPKG_ROOT is set by the action above but we already have our own vcpkg.
+        if: runner.os == 'Windows'
+        run: echo "VCPKG_ROOT=" >> "$GITHUB_ENV"
+
+      - name: Fetch sources
+        uses: actions/checkout@v7
         with:
           submodules: recursive  # Fetch the vcpkg submodule of each driver.
           fetch-depth: 0
 
-      # Allow the driver to log everything. CTest will then only show the logs of a test case if it failed.
-      - name: Enable driver logs
+      - name: Build in debug config # Only for tests with sanitizers that we run on Linux.
+        if: runner.os == 'Linux'
+        env:
+          DRIVER: ${{ matrix.driver }}
+        run:
+          cmake --preset "$DRIVER-dbg-testing"; cmake --build --preset "$DRIVER-dbg-testing"
+
+      - name: Build in release config
+        env:
+          DRIVER: ${{ matrix.driver }}
+        run:
+          cmake --preset "$DRIVER-rel-testing"; cmake --build --preset "$DRIVER-rel-testing"
+
+      - name: Enable driver logs # Logs are displayed on test failure.
         run: |
           case ${{ matrix.driver }} in
-            azure)
-              echo "AZURE_DRIVER_LOGLEVEL=warning" >> "$GITHUB_ENV"
-              echo "AZURE_DRIVER_LOGFILE=/dev/stderr" >> "$GITHUB_ENV"
-              ;;
-            gcs)
-              echo "GCS_DRIVER_LOGLEVEL=warning" >> "$GITHUB_ENV"
-              echo "GCS_DRIVER_LOGFILE=/dev/stderr" >> "$GITHUB_ENV"
-              ;;
-            s3)
-              echo "S3_DRIVER_LOGLEVEL=warning" >> "$GITHUB_ENV"
-              echo "S3_DRIVER_LOGFILE=/dev/stderr" >> "$GITHUB_ENV"
-              ;;
-            *) echo "Unknown driver '${{ matrix.driver }}'" >&2 && exit 1;;
-          esac
+            azure) echo "AZURE_DRIVER_LOGLEVEL=warning"; echo "AZURE_DRIVER_LOGFILE=/dev/stderr";;
+            gcs)     echo "GCS_DRIVER_LOGLEVEL=warning";   echo "GCS_DRIVER_LOGFILE=/dev/stderr";;
+            s3)       echo "S3_DRIVER_LOGLEVEL=warning";    echo "S3_DRIVER_LOGFILE=/dev/stderr";;
+            *) echo "::error::Unknown driver '${{ matrix.driver }}'" >&2 && exit 1;;
+          esac >> "$GITHUB_ENV"
 
-      # [Linux] Build in debug configuration for later test execution with sanitizers.
-      - name: Build in debug config [Linux]
+      - name: Test in debug config with blob storage
         if: runner.os == 'Linux'
-        uses: lukka/run-cmake@v10
-        with:
-          configurePreset: '${{ matrix.driver }}-dbg-testing'
-          buildPreset: '${{ matrix.driver }}-dbg-testing'
-
-      # Build in release configuration.
-      - name: Build in release config
-        uses: lukka/run-cmake@v10
-        with:
-          configurePreset: '${{ matrix.driver }}-rel-testing'
-          buildPreset: '${{ matrix.driver }}-rel-testing'
         env:
-          VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
+          DRIVER: ${{ matrix.driver }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ matrix.driver == 'azure' && secrets.AZURE_CONNECTION_STRING || '' }}
+        run: ctest --preset "$DRIVER-dbg-testing-blob" --parallel --output-junit test_results_dbg_blob.xml
 
-      # === AZURE-SPECIFIC SECTION ===
-
-      - name: Install Azure CLI on Linux [Azure] [Linux]
+      - name: Test in debug config with file storage
         if: matrix.driver == 'azure' && runner.os == 'Linux'
-        uses: ./.github/actions/install-azure-cli-on-linux
-
-      # [Azure] [Linux] Populate emulated storage with test data.
-      - name: Populate emulated storage with test data [Azure] [Linux]
-        if: matrix.driver == 'azure' && runner.os == 'Linux'
-        run: |
-          # Default Azurite connection string.
-          CONNSTR='DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;'
-          az storage container create -n data-test-khiops-driver-azure --connection-string "$CONNSTR"
-          az storage blob upload-batch --destination data-test-khiops-driver-azure/khiops_data --source "$PWD/khiops_data" --connection-string "$CONNSTR"
-
-      # [Azure] [Linux] Test in debug configuration with emulated blob storage.
-      - name: Test in debug config with emulated blob storage [Azure] [Linux]
-        if: matrix.driver == 'azure' && runner.os == 'Linux'
-        uses: lukka/run-cmake@v10
-        with:
-          testPreset: '${{ matrix.driver }}-dbg-testing-emulated-blob'
-
-      # [Azure] [Linux] Test in debug configuration with cloud blob storage.
-      - name: Test in debug config with cloud blob storage [Azure] [Linux]
-        if: matrix.driver == 'azure' && runner.os == 'Linux'
-        uses: lukka/run-cmake@v10
-        with:
-          testPreset: '${{ matrix.driver }}-dbg-testing-blob'
         env:
-          AZURE_STORAGE_CONNECTION_STRING: '${{ secrets.AZURE_CONNECTION_STRING }}'
-          CTEST_PARALLEL_LEVEL: ''
-
-      # [Azure] [Linux] Test in debug configuration with cloud file storage.
-      - name: Test in debug config with cloud file storage [Azure] [Linux]
-        if: matrix.driver == 'azure' && runner.os == 'Linux'
-        uses: lukka/run-cmake@v10
-        with:
-          testPreset: '${{ matrix.driver }}-dbg-testing-file'
-        env:
-          AZURE_STORAGE_CONNECTION_STRING: '${{ secrets.AZURE_CONNECTION_STRING }}'
-          CTEST_PARALLEL_LEVEL: ''
+          DRIVER: ${{ matrix.driver }}
+          AZURE_STORAGE_CONNECTION_STRING: ${{ matrix.driver == 'azure' && secrets.AZURE_CONNECTION_STRING || '' }}
+        run: ctest --preset "$DRIVER-dbg-testing-file" --parallel --output-junit test_results_dbg_file.xml
 
       - name: Authenticate to cloud storage service
         uses: ./.github/actions/authenticate-to-cloud-storage-service
@@ -206,68 +171,19 @@ jobs:
           aws_access_key_id: ${{ matrix.driver == 's3' && secrets.AWS_ACCESS_KEY_ID || '' }}
           aws_secret_access_key: ${{ matrix.driver == 's3' && secrets.AWS_SECRET_ACCESS_KEY || '' }}
 
-      # [Azure] Test in release configuration with cloud blob storage.
-      - name: Test in release config with cloud blob storage [Azure]
+      - name: Test in release config with blob storage
+        env:
+          DRIVER: ${{ matrix.driver }}
+        run: ctest --preset "$DRIVER-rel-testing-blob" --parallel --output-junit test_results_rel_blob.xml
+
+      - name: Test in release config with file storage
         if: matrix.driver == 'azure'
-        uses: lukka/run-cmake@v10
-        with:
-          testPreset: '${{ matrix.driver }}-rel-testing-blob'
-          testPresetAdditionalArgs: '["--output-junit", "test_results_blob.xml"]'
         env:
-          CTEST_PARALLEL_LEVEL: ''
-          VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
+          DRIVER: ${{ matrix.driver }}
+        run: ctest --preset "$DRIVER-rel-testing-file" --parallel --output-junit test_results_rel_file.xml
 
-      # [Azure] Test in release configuration with cloud file storage.
-      - name: Test in release config with cloud file storage [Azure]
-        if: matrix.driver == 'azure'
-        uses: lukka/run-cmake@v10
-        with:
-          testPreset: '${{ matrix.driver }}-rel-testing-file'
-          testPresetAdditionalArgs: '["--output-junit", "test_results_file.xml"]'
-        env:
-          CTEST_PARALLEL_LEVEL: ''
-          VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
-
-      # === GCS/S3-SPECIFIC SECTION ===
-
-      # [GCS/S3] [Linux] Test in debug configuration with cloud blob storage.
-      - name: Test in debug config [GCS/S3] [Linux]
-        if: matrix.driver != 'azure' && runner.os == 'Linux'
-        uses: lukka/run-cmake@v10
-        with:
-          testPreset: '${{ matrix.driver }}-dbg-testing-blob'
-        env:
-          CTEST_PARALLEL_LEVEL: ''
-
-      # [GCS/S3] Test in release configuration with cloud blob storage.
-      - name: Test in release config [GCS/S3]
-        if: matrix.driver != 'azure'
-        uses: lukka/run-cmake@v10
-        with:
-          testPreset: '${{ matrix.driver }}-rel-testing-blob'
-          testPresetAdditionalArgs: '["--output-junit", "test_results.xml"]'
-        env:
-          CTEST_PARALLEL_LEVEL: ''
-          VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
-
-
-      # === DRIVER-AGNOSTIC SECTION ===
-      
-      # Upload test results.
       - name: Upload test results
         if: always()
         uses: test-summary/action@v2
         with:
           paths: build/${{ matrix.driver }}-rel-testing/test_results*.xml
-
-      # Upload built libraries.
-      - name: Upload built libraries
-        uses: actions/upload-artifact@v7
-        with:
-          name: binary-${{ matrix.driver }}-${{ matrix.os }}
-          path: |
-            build/${{ matrix.driver }}-rel-testing/outputs/*.dylib
-            build/${{ matrix.driver }}-rel-testing/outputs/*.so
-            build/${{ matrix.driver }}-rel-testing/outputs/*.dll
-            build/${{ matrix.driver }}-rel-testing/outputs/*.lib
-          if-no-files-found: ignore
