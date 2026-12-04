@@ -30,10 +30,7 @@ int AzureUrlFromString(Azure::Core::Url *result, const string &url) {
 }
 
 int StorageTypeFromHost(StorageType *result, const string &host) {
-    if (GetState()->is_emulated_storage) {
-        // The emulator supports only blob storage services, not file share storage services.
-        *result = BLOB;
-    } else if (EndsWith(host, ".blob.core.windows.net")) {
+    if (EndsWith(host, ".blob.core.windows.net")) {
         *result = BLOB;
     } else if (EndsWith(host, ".file.core.windows.net")) {
         *result = FILE_SHARE;
@@ -41,21 +38,6 @@ int StorageTypeFromHost(StorageType *result, const string &host) {
         GetLogger()->error("Host {} contains invalid domain.", host);
         return -1;
     }
-    return 0;
-}
-
-int EmulatedBlobPathFromString(string *account_name, string *blob_container, string *blob, const string &path) {
-    //  accountname/container/object
-    // OR
-    //  accountname/container/object/
-    smatch match;
-    if (!regex_match(path, match, regex("([^/]+)/([^/]+)/(.+)"))) {
-        GetLogger()->error("Invalid emulated storage object path: {}.", path);
-        return -1;
-    }
-    *account_name = match[1].str();
-    *blob_container = match[2].str();
-    *blob = match[3].str();
     return 0;
 }
 
@@ -89,17 +71,10 @@ int FileSharePathFromString(string *file_share, vector<string> *file_path, const
 
 int ResolveFragmentUrls(vector<string> *result, StorageType storage_type, const Azure::Core::Url &azure_url) {
     if (storage_type == BLOB) {
-        if (GetState()->is_emulated_storage) {
-            string account_name, blob_container, blob;
-            if (EmulatedBlobPathFromString(&account_name, &blob_container, &blob, azure_url.GetPath())) return -1;
-            *result = ListBlobs(BuildEmulatedServiceUrl(azure_url, account_name), blob_container, blob);
-            return 0;
-        } else {
-            string blob_container, blob;
-            if (BlobPathFromString(&blob_container, &blob, azure_url.GetPath())) return -1;
-            *result = ListBlobs(BuildServiceUrl(azure_url), blob_container, blob);
-            return 0;
-        }
+        string blob_container, blob;
+        if (BlobPathFromString(&blob_container, &blob, azure_url.GetPath())) return -1;
+        *result = ListBlobs(BuildServiceUrl(azure_url), blob_container, blob);
+        return 0;
     } else {
         string file_share; vector<string> file_path;
         if (FileSharePathFromString(&file_share, &file_path, azure_url.GetPath())) return -1;
@@ -110,17 +85,10 @@ int ResolveFragmentUrls(vector<string> *result, StorageType storage_type, const 
 
 int ResolveFragmentUrlsCheckNotEmpty(vector<string> *result, StorageType storage_type, const Azure::Core::Url &azure_url) {
     if (storage_type == BLOB) {
-        if (GetState()->is_emulated_storage) {
-            string account_name, blob_container, blob;
-            if (EmulatedBlobPathFromString(&account_name, &blob_container, &blob, azure_url.GetPath())) return -1;
-            if (ListBlobsCheckNotEmpty(result, BuildEmulatedServiceUrl(azure_url, account_name), blob_container, blob)) return -1;
-            return 0;
-        } else {
-            string blob_container, blob;
-            if (BlobPathFromString(&blob_container, &blob, azure_url.GetPath())) return -1;
-            if (ListBlobsCheckNotEmpty(result, BuildServiceUrl(azure_url), blob_container, blob)) return -1;
-            return 0;
-        }
+        string blob_container, blob;
+        if (BlobPathFromString(&blob_container, &blob, azure_url.GetPath())) return -1;
+        if (ListBlobsCheckNotEmpty(result, BuildServiceUrl(azure_url), blob_container, blob)) return -1;
+        return 0;
     } else {
         string file_share; vector<string> file_path;
         if (FileSharePathFromString(&file_share, &file_path, azure_url.GetPath())) return -1;
@@ -154,18 +122,6 @@ static Azure::Storage::Files::Shares::ShareClientOptions MakeShareClientOptions(
     #endif
     share_client_options.ShareTokenIntent = Azure::Storage::Files::Shares::Models::ShareTokenIntent::Backup;
     return share_client_options;
-}
-
-string BuildEmulatedServiceUrl(const string &scheme, const string &host, uint16_t port, const string &account_name) {
-    ostringstream oss;
-    oss << scheme << "://" << host;
-    if (port > 0) oss << ":" << port;
-    oss << "/" << account_name;
-    return oss.str();
-}
-
-string BuildEmulatedServiceUrl(const Azure::Core::Url &azure_url, const string &account_name) {
-    return BuildEmulatedServiceUrl(azure_url.GetScheme(), azure_url.GetHost(), azure_url.GetPort(), account_name);
 }
 
 string BuildServiceUrl(const string &scheme, const string &host, uint16_t port) {

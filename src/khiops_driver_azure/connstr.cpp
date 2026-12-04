@@ -10,7 +10,7 @@ using namespace khiops_driver_common;
 
 namespace khiops_driver_azure {
 
-int ParseConnectionString(ConnectionString *result, const std::string &str, bool is_emulated_storage) {
+int ParseConnectionString(ConnectionString *result, const std::string &str) {
     ConnectionString connection_string;
 
     smatch match;
@@ -40,13 +40,8 @@ int ParseConnectionString(ConnectionString *result, const std::string &str, bool
     }
     connection_string.account_key = account_key_it->second;
 
-    auto blob_endpoint_it = kv_pairs.find("BlobEndpoint");  // optional for real Azure cloud storage, mandatory for emulated storage
-    if (blob_endpoint_it == kv_pairs.end()) {
-        if (is_emulated_storage) {
-            GetLogger()->error("Connection string misses 'BlobEndpoint' field.");
-            return -1;
-        }
-    } else /* blob endpoint found */ {
+    auto blob_endpoint_it = kv_pairs.find("BlobEndpoint");  // optional
+    if (blob_endpoint_it != kv_pairs.end()) /* blob endpoint found */ {
         connection_string.blob_endpoint = make_unique<string>(blob_endpoint_it->second);
     }
 

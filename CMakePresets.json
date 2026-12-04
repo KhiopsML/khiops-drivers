@@ -69,15 +69,6 @@
         {"hidden": true, "name": "s3-rel-testing", "inherits": ["base"], "configurePreset": "s3-rel-testing"},
         {
             "hidden": true,
-            "name": "azure-emulated-blob",
-            "environment": {
-                "STORAGE_DRIVER_TEST_URL_PREFIX": "http://127.0.0.1:10000/devstoreaccount1/data-test-khiops-driver-azure",
-                "AZURE_EMULATED_STORAGE": "true",
-                "AZURE_STORAGE_CONNECTION_STRING": "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;"
-            }
-        },
-        {
-            "hidden": true,
             "name": "azure-blob",
             "environment": {"STORAGE_DRIVER_TEST_URL_PREFIX": "https://khiopsdriverazure.blob.core.windows.net/data-test-khiops-driver-azure"}
         },
@@ -96,8 +87,6 @@
             "name": "s3-blob",
             "environment": {"STORAGE_DRIVER_TEST_URL_PREFIX": "s3://diod-data-di-jupyterhub"}
         },
-        {"name": "azure-dbg-testing-emulated-blob", "inherits": ["azure-dbg-testing", "azure-emulated-blob"]},
-        {"name": "azure-rel-testing-emulated-blob", "inherits": ["azure-rel-testing", "azure-emulated-blob"]},
         {"name": "azure-dbg-testing-blob", "inherits": ["azure-dbg-testing", "azure-blob"]},
         {"name": "azure-rel-testing-blob", "inherits": ["azure-rel-testing", "azure-blob"]},
         {"name": "azure-dbg-testing-file", "inherits": ["azure-dbg-testing", "azure-file"]},

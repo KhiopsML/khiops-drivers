@@ -26,15 +26,12 @@ int AzureUrlFromString(Azure::Core::Url *result, const std::string &url);
 enum StorageType { BLOB, FILE_SHARE };
 int StorageTypeFromHost(StorageType *result, const std::string &host);
 
-int EmulatedBlobPathFromString(std::string *account_name, std::string *blob_container, std::string *blob, const std::string &path);
 int BlobPathFromString(std::string *blob_container, std::string *blob, const std::string &path);
 int FileSharePathFromString(std::string *file_share, std::vector<std::string> *file_path, const std::string &path);
 
 int ResolveFragmentUrls(std::vector<std::string> *result, StorageType storage_type, const Azure::Core::Url &azure_url);
 int ResolveFragmentUrlsCheckNotEmpty(std::vector<std::string> *result, StorageType storage_type, const Azure::Core::Url &azure_url);
 
-std::string BuildEmulatedServiceUrl(const std::string &scheme, const std::string &host, uint16_t port, const std::string &account_name);
-std::string BuildEmulatedServiceUrl(const Azure::Core::Url &azure_url, const std::string &account_name);
 std::string BuildServiceUrl(const std::string &scheme, const std::string &host, uint16_t port);
 std::string BuildServiceUrl(const Azure::Core::Url &azure_url);
 

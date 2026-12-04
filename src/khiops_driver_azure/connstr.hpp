@@ -22,7 +22,7 @@ inline bool operator==(const ConnectionString &a, const ConnectionString &b) {
         && ((!a.file_endpoint && !b.file_endpoint) || (a.file_endpoint && b.file_endpoint && *a.file_endpoint == *b.file_endpoint));
 }
 
-int ParseConnectionString(ConnectionString *result, const std::string &str, bool is_emulated_storage);
+int ParseConnectionString(ConnectionString *result, const std::string &str);
 int CheckConnectionStringAgainstUrl(const ConnectionString &connection_string, const std::string &url, StorageType storage_type);
 
 } // namespace khiops_driver_azure

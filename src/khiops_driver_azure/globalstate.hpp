@@ -13,7 +13,6 @@
 namespace khiops_driver_azure {
 
 struct State {
-    bool is_emulated_storage;
     bool is_using_connection_string;
     std::shared_ptr<Azure::Storage::StorageSharedKeyCredential> connection_string_credential;
     std::shared_ptr<Azure::Core::Credentials::TokenCredential> no_connection_string_credential;

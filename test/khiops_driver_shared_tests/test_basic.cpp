@@ -127,10 +127,6 @@ TEST_F(StorageTest, CopyToLocalInexistantFile) {
 }
 
 TEST_F(StorageTest, Concat) {
-  if(IsAzuriteStorage()) {
-    GTEST_SKIP() << "Azurite emulator does not support features needed for server-side concatenation.";
-  }
-
   // Define URLs
   const std::vector<std::string> original_sources = url.SplitFileParts();
   const std::string outputdir = url.NewRandomDir();
@@ -175,10 +171,6 @@ TEST_F(StorageTest, Concat) {
 }
 
 TEST_F(StorageTest, ComposeMultifile) {
-  if(IsAzuriteStorage()) {
-    GTEST_SKIP() << "Azurite emulator does not support features needed for this operation.";
-  }
-
   // Define source files assumed to exist in the test dataset
   const std::vector<std::string> original_sources = url.SplitFileParts();
   const size_t nsources = original_sources.size();

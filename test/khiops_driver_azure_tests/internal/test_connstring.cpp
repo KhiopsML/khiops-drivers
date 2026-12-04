@@ -1,5 +1,4 @@
 #include "khiops_driver_azure/connstr.hpp"
-#include "fixture_connstring.hpp"
 #include <azure/core/url.hpp>
 #include <gtest/gtest.h>
 #include <memory>
@@ -58,14 +57,11 @@ const char *sConnStringMissingBlobEndpoint =
 
 using namespace khiops_driver_azure;
 
-INSTANTIATE_TEST_SUITE_P(EmulatedAndNotEmulatedStorage, ConnectionStringTest,
-    testing::Values(false, true));
-    
-    TEST_P(ConnectionStringTest, ParseValidConnString) {
-        ConnectionString actual;
-        ASSERT_EQ(ParseConnectionString(
-            &actual, sValidConnString, bIsEmulatedStorage),
-            0);
+TEST(ConnectionStringTest, ParseValidConnString) {
+    ConnectionString actual;
+    ASSERT_EQ(ParseConnectionString(
+        &actual, sValidConnString),
+        0);
   ConnectionString expected;
   expected.account_name = "devstoreaccount1";
   expected.account_key = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==";
@@ -73,11 +69,10 @@ INSTANTIATE_TEST_SUITE_P(EmulatedAndNotEmulatedStorage, ConnectionStringTest,
   ASSERT_EQ(actual, expected);
 }
 
-TEST_P(ConnectionStringTest, ParseValidConnStringWithoutTrailingSemicolon) {
+TEST(ConnectionStringTest, ParseValidConnStringWithoutTrailingSemicolon) {
   ConnectionString actual;
   ASSERT_EQ(ParseConnectionString(
-                &actual, sValidConnStringWithoutTrailingSemicolon,
-                bIsEmulatedStorage),
+                &actual, sValidConnStringWithoutTrailingSemicolon),
             0);
   ConnectionString expected;
   expected.account_name = "devstoreaccount1";
@@ -93,10 +88,10 @@ const char *sValidAzuriteConnString =
     "KBHBeksoGMGw==;BlobEndpoint=http://localhost:10000/"
     "devstoreaccount1;QueueEndpoint=http://localhost:10001/devstoreaccount1;";
 
-TEST_P(ConnectionStringTest, ParseAzuriteValidConnString) {
+TEST(ConnectionStringTest, ParseAzuriteValidConnString) {
   ConnectionString actual;
   ASSERT_EQ(ParseConnectionString(
-                &actual, sValidAzuriteConnString, bIsEmulatedStorage),
+                &actual, sValidAzuriteConnString),
             0);
   ConnectionString expected;
   expected.account_name = "devstoreaccount1";
@@ -107,24 +102,24 @@ TEST_P(ConnectionStringTest, ParseAzuriteValidConnString) {
   ASSERT_EQ(actual, expected);
 }
 
-TEST_P(ConnectionStringTest, ParseIllFormedConnString) {
+TEST(ConnectionStringTest, ParseIllFormedConnString) {
   ConnectionString actual;
   ASSERT_EQ(ParseConnectionString(
-                &actual, sIllFormedConnString, bIsEmulatedStorage),
+                &actual, sIllFormedConnString),
             -1);
 }
 
-TEST_P(ConnectionStringTest, ParseConnStringMissingAccountName) {
+TEST(ConnectionStringTest, ParseConnStringMissingAccountName) {
   ConnectionString actual;
   ASSERT_EQ(ParseConnectionString(
-                &actual, sConnStringMissingAccountName, bIsEmulatedStorage),
+                &actual, sConnStringMissingAccountName),
             -1);
 }
 
-TEST_P(ConnectionStringTest, ParseConnStringMissingAccountKey) {
+TEST(ConnectionStringTest, ParseConnStringMissingAccountKey) {
   ConnectionString actual;
   ASSERT_EQ(ParseConnectionString(
-                &actual, sConnStringMissingAccountKey, bIsEmulatedStorage),
+                &actual, sConnStringMissingAccountKey),
             -1);
 }
 
@@ -135,11 +130,7 @@ TEST(ConnectionStringTest, ParseConnStringMissingBlobEndpoint) {
   expected.account_key = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/"
       "K1SZFPTOtr/KBHBeksoGMGw==";
   ASSERT_EQ(ParseConnectionString(
-                &actual, sConnStringMissingBlobEndpoint, false),
+                &actual, sConnStringMissingBlobEndpoint),
             0);
   ASSERT_EQ(actual, expected);
-
-  ASSERT_EQ(ParseConnectionString(
-                &actual, sConnStringMissingBlobEndpoint, true),
-            -1);
 }

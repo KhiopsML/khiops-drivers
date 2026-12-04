@@ -4,19 +4,7 @@
 #include "returnval.hpp"
 #include <gtest/gtest.h>
 #include <string>
-#include <cstdlib>
 #include <fstream>
-
-inline bool IsAzuriteStorage() {
-  char *azure_emulated_storage = getenv("AZURE_EMULATED_STORAGE");
-  if(azure_emulated_storage) {
-    std::string azure_emulated_storage_str(azure_emulated_storage);
-    if(!azure_emulated_storage_str.empty() && azure_emulated_storage_str != "false") {
-      return true;
-    }
-  }
-  return false;
-}
 
 inline void CopyFile(std::string source, std::string dest) {
   void *sourceptr, *destptr;

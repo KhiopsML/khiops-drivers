@@ -47,14 +47,8 @@ vector<string> ListBlobPrefixUrls(const Azure::Core::Url &azure_url) {
     string blob_container;
     string blob_prefix;
 
-    if (::khiops_driver_azure::GetState()->is_emulated_storage) {
-        string account_name;
-        if (EmulatedBlobPathFromString(&account_name, &blob_container, &blob_prefix, azure_url.GetPath())) return {};
-        service_url = BuildEmulatedServiceUrl(azure_url, account_name);
-    } else {
-        if (BlobPathFromString(&blob_container, &blob_prefix, azure_url.GetPath())) return {};
-        service_url = BuildServiceUrl(azure_url);
-    }
+    if (BlobPathFromString(&blob_container, &blob_prefix, azure_url.GetPath())) return {};
+    service_url = BuildServiceUrl(azure_url);
 
     Azure::Storage::Blobs::ListBlobsOptions opts;
     opts.Prefix = blob_prefix;
@@ -144,20 +138,12 @@ int driver_connect() {
 
         ::khiops_driver_common::GetState()->open_file_streams.file_streams.clear();
 
-        string emulated_storage_env_var_val = GetEnvVar("AZURE_EMULATED_STORAGE");
-        ::khiops_driver_azure::GetState()->is_emulated_storage = !emulated_storage_env_var_val.empty() && emulated_storage_env_var_val != "false";
-
         string connection_string_as_string = GetEnvVar("AZURE_STORAGE_CONNECTION_STRING");
         ::khiops_driver_azure::GetState()->is_using_connection_string = !connection_string_as_string.empty();
         
-        if (::khiops_driver_azure::GetState()->is_emulated_storage && !::khiops_driver_azure::GetState()->is_using_connection_string) {
-            GetLogger()->error("Undefined or empty environment variable: AZURE_STORAGE_CONNECTION_STRING.");
-            return KO;
-        }
-        
         if (::khiops_driver_azure::GetState()->is_using_connection_string) {
             ConnectionString connection_string;
-            if (ParseConnectionString(&connection_string, connection_string_as_string, ::khiops_driver_azure::GetState()->is_emulated_storage)) return KO;
+            if (ParseConnectionString(&connection_string, connection_string_as_string)) return KO;
             ::khiops_driver_azure::GetState()->connection_string_credential = make_shared<Azure::Storage::StorageSharedKeyCredential>(connection_string.account_name, connection_string.account_key);
         } else /* not using connection string */ {
             ::khiops_driver_azure::GetState()->no_connection_string_credential = make_shared<Azure::Identity::ChainedTokenCredential>(
@@ -709,14 +695,8 @@ int driver_composeMultifile(const char *sDestFilePathName, const char **sSourceF
         std::string dest_base_path;
 
         if (dest_storage_type == BLOB) {
-            if (::khiops_driver_azure::GetState()->is_emulated_storage) {
-                std::string account_name;
-                if (EmulatedBlobPathFromString(&account_name, &dest_blob_container, &dest_blob_base, dest_azure_url.GetPath())) return KO;
-                dest_service_url = BuildEmulatedServiceUrl(dest_azure_url, account_name);
-            } else {
-                if (BlobPathFromString(&dest_blob_container, &dest_blob_base, dest_azure_url.GetPath())) return KO;
-                dest_service_url = BuildServiceUrl(dest_azure_url);
-            }
+            if (BlobPathFromString(&dest_blob_container, &dest_blob_base, dest_azure_url.GetPath())) return KO;
+            dest_service_url = BuildServiceUrl(dest_azure_url);
             dest_base_path = dest_blob_base;
         } else {
             if (FileSharePathFromString(&dest_file_share, &dest_file_path, dest_azure_url.GetPath())) return KO;
