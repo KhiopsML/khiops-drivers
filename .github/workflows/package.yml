@@ -40,7 +40,7 @@ env:
 
 jobs:
   check-version:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Fetch version file
         uses: actions/checkout@v7
@@ -70,18 +70,18 @@ jobs:
       matrix: &cpack-matrix
         driver: &drivers [azure, gcs, s3]
         pkg:
-          - debian12-deb
-          - debian13-deb
-          - ubuntu20.04-deb
-          - ubuntu22.04-deb
-          - ubuntu24.04-deb
-          - ubuntu26.04-deb
-          - ubuntu22.04arm-deb
-          - ubuntu24.04arm-deb
-          - ubuntu26.04arm-deb
-          - rockylinux9-rpm
-          - rockylinux10-rpm
-          - windows-zip
+          - debian-12-deb
+          - debian-13-deb
+          - ubuntu-20.04-deb
+          - ubuntu-22.04-deb
+          - ubuntu-24.04-deb
+          - ubuntu-26.04-deb
+          - ubuntu-22.04-arm-deb
+          - ubuntu-24.04-arm-deb
+          - ubuntu-26.04-arm-deb
+          - rockylinux-9-rpm
+          - rockylinux-10-rpm
+          - windows-2025vs2026-zip
         include:
           - {pkg: debian-12-deb         , host: ubuntu-26.04       , img: debian:12    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian12:latest       , pkgformat: deb}
           - {pkg: debian-13-deb         , host: ubuntu-26.04       , img: debian:13    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian13:latest       , pkgformat: deb}
@@ -275,7 +275,7 @@ jobs:
     name: release-cpack
     if: github.ref_type == 'tag'
     needs: test-cpack
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
@@ -312,7 +312,7 @@ jobs:
   build-python-sdist:
     name: build-${{ matrix.driver }}-sdist
     needs: check-version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -344,12 +344,12 @@ jobs:
       fail-fast: false
       matrix:
         driver: *drivers
-        pkg: [linux-wheel, linuxarm-wheel, macos-wheel, windows-wheel]
+        pkg: [ubuntu-26.04-wheel, ubuntu-26.04-arm-wheel, macos-26-wheel, windows-2025vs2026-wheel]
         include:
-          - {pkg: linux-wheel   , host: ubuntu-26.04       }
-          - {pkg: linuxarm-wheel, host: ubuntu-26.04-arm   }
-          - {pkg: macos-wheel   , host: macos-26           }
-          - {pkg: windows-wheel , host: windows-2025-vs2026}
+          - {pkg: ubuntu-26.04-wheel      , host: ubuntu-26.04       }
+          - {pkg: ubuntu-26.04-arm-wheel  , host: ubuntu-26.04-arm   }
+          - {pkg: macos-26-wheel          , host: macos-26           }
+          - {pkg: windows-2025vs2026-wheel, host: windows-2025-vs2026}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -384,33 +384,33 @@ jobs:
         pkgformat: [sdist, wheel]
         driver: *drivers
         os:
-          - debian12
-          - debian13
-          - ubuntu2004
-          - ubuntu2204
-          - ubuntu2404
-          - ubuntu2604
-          - ubuntu2204arm
-          - ubuntu2404arm
-          - ubuntu2604arm
-          - rockylinux9
-          - rockylinux10
-          - macos
-          - windows
+          - debian-12
+          - debian-13
+          - ubuntu-20.04
+          - ubuntu-22.04
+          - ubuntu-24.04
+          - ubuntu-26.04
+          - ubuntu-22.04-arm
+          - ubuntu-24.04-arm
+          - ubuntu-26.04-arm
+          - rockylinux-9
+          - rockylinux-10
+          - macos-26
+          - windows-2025vs2026
         include:
-          - {os: debian12     , host: ubuntu-26.04       , img: debian:12    , wheel: linux-wheel   }
-          - {os: debian13     , host: ubuntu-26.04       , img: debian:13    , wheel: linux-wheel   }
-          - {os: ubuntu2004   , host: ubuntu-26.04       , img: ubuntu:20.04 , wheel: linux-wheel   }
-          - {os: ubuntu2204   , host: ubuntu-26.04       , img: ubuntu:22.04 , wheel: linux-wheel   }
-          - {os: ubuntu2404   , host: ubuntu-26.04       , img: ubuntu:24.04 , wheel: linux-wheel   }
-          - {os: ubuntu2604   , host: ubuntu-26.04       , img: ubuntu:26.04 , wheel: linux-wheel   }
-          - {os: ubuntu2204arm, host: ubuntu-26.04-arm   , img: ubuntu:22.04 , wheel: linuxarm-wheel}
-          - {os: ubuntu2404arm, host: ubuntu-26.04-arm   , img: ubuntu:24.04 , wheel: linuxarm-wheel}
-          - {os: ubuntu2604arm, host: ubuntu-26.04-arm   , img: ubuntu:26.04 , wheel: linuxarm-wheel}
-          - {os: rockylinux9  , host: ubuntu-26.04       , img: rockylinux:9 , wheel: linux-wheel   }
-          - {os: rockylinux10 , host: ubuntu-26.04       , img: rockylinux:10, wheel: linux-wheel   }
-          - {os: macos        , host: macos-26           , img: null         , wheel: macos-wheel   }
-          - {os: windows      , host: windows-2025-vs2026, img: null         , wheel: windows-wheel }
+          - {os: debian-12         , host: ubuntu-26.04       , img: debian:12    , wheel: ubuntu-26.04-wheel      }
+          - {os: debian-13         , host: ubuntu-26.04       , img: debian:13    , wheel: ubuntu-26.04-wheel      }
+          - {os: ubuntu-20.04      , host: ubuntu-26.04       , img: ubuntu:20.04 , wheel: ubuntu-26.04-wheel      }
+          - {os: ubuntu-22.04      , host: ubuntu-26.04       , img: ubuntu:22.04 , wheel: ubuntu-26.04-wheel      }
+          - {os: ubuntu-24.04      , host: ubuntu-26.04       , img: ubuntu:24.04 , wheel: ubuntu-26.04-wheel      }
+          - {os: ubuntu-26.04      , host: ubuntu-26.04       , img: ubuntu:26.04 , wheel: ubuntu-26.04-wheel      }
+          - {os: ubuntu-22.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , wheel: ubuntu-26.04-arm-wheel  }
+          - {os: ubuntu-24.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , wheel: ubuntu-26.04-arm-wheel  }
+          - {os: ubuntu-26.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , wheel: ubuntu-26.04-arm-wheel  }
+          - {os: rockylinux-9      , host: ubuntu-26.04       , img: rockylinux:9 , wheel: ubuntu-26.04-wheel      }
+          - {os: rockylinux-10     , host: ubuntu-26.04       , img: rockylinux:10, wheel: ubuntu-26.04-wheel      }
+          - {os: macos-26          , host: macos-26           , img: null         , wheel: macos-26-wheel          }
+          - {os: windows-2025vs2026, host: windows-2025-vs2026, img: null         , wheel: windows-2025vs2026-wheel}
     environment:
       name: azure
       deployment: false
@@ -489,7 +489,7 @@ jobs:
       fail-fast: false
       matrix:
         driver: *drivers
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     environment:
       name: ${{ inputs.python_repository == 'testpypi' && 'testpypi' || 'pypi' }}
       url: ${{ inputs.python_repository == 'testpypi' && format('https://test.pypi.org/p/khiops-driver-{0}', matrix.driver) || format('https://pypi.org/p/khiops-driver-{0}', matrix.driver) }}
