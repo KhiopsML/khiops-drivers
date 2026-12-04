@@ -14,6 +14,7 @@ message(STATUS "Source directory: ${CMAKE_SOURCE_DIR}")
 message(STATUS "Build directory: ${CMAKE_BINARY_DIR}")
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 message(STATUS "Generator: ${CMAKE_GENERATOR}")
+
 get_property(IS_GENERATOR_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_GENERATOR_MULTICONFIG)
     message(FATAL_ERROR "Multiconfiguration generators are not supported")
