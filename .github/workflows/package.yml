@@ -141,28 +141,8 @@ jobs:
         with:
           arch: x64
 
-      - name: Install CMake # The ones that come with most of the khiopsdev-* images are too old.
-        if: runner.os == 'Linux'
-        env:
-          CMAKE_VERSION: &cmake-version 4.5.1
-        run: |
-          ARCHIVEFILENAME="cmake-${CMAKE_VERSION}-linux-$(arch).tar.gz"
-          CHECKSUMFILENAME="cmake-${CMAKE_VERSION}-SHA-256.txt"
-          BASE_URL="https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}"
-          cd "$(mktemp -d)"
-          curl -fsSLo "$ARCHIVEFILENAME" "$BASE_URL/$ARCHIVEFILENAME"
-          curl -fsSLo "$CHECKSUMFILENAME" "$BASE_URL/$CHECKSUMFILENAME"
-          grep -F "$ARCHIVEFILENAME" "$CHECKSUMFILENAME" | sha256sum -c -
-          mkdir cmake
-          tar -xf "$ARCHIVEFILENAME" --strip-components=1 -C cmake
-          echo "$(realpath cmake/bin)" >> "$GITHUB_PATH" # This CMake will have precedence over the one coming from the khiopsdev-* image.
-
-      - name: Check that the newer CMake is detected # In a separate step, to use the GITHUB_PATH updated during the previous step.
-        if: runner.os == 'Linux'
-        env:
-          CMAKE_VERSION: *cmake-version
-        run: |
-          [ "$(cmake --version | head -n 1)" = "cmake version $CMAKE_VERSION" ]
+      - name: Install CMake # The CMake that comes with most of the khiopsdev-* images is too old.
+        uses: lukka/get-cmake@v3.30.3
 
       - name: Generate build system
         env:
