@@ -29,10 +29,6 @@ string(REGEX MATCH "#define DRIVER_VERSION \"([^\"]+)\"" _ "${VERSION_FILE}")
 set(RAW_VERSION "${CMAKE_MATCH_1}")
 message(STATUS "Raw version: ${RAW_VERSION}")
 
-# Remove suffix from raw version.
-string(REGEX REPLACE "-.*" "" NOSUFFIX_VERSION "${RAW_VERSION}")
-message(STATUS "No-suffix version: ${NOSUFFIX_VERSION}")
-
 # Some package formats use a tilde to separate the version base from the suffix because they
 # already use the hyphen to separate the content version from the package release version.
 # Examples of this are deb and rpm formats.
@@ -46,7 +42,7 @@ if("${CMAKE_HOST_SYSTEM_NAME}" STREQUAL "Windows")
 endif()
 message(STATUS "VCPKG target triplet: ${VCPKG_TARGET_TRIPLET}")
 
-project("khiops-drivers" LANGUAGES CXX VERSION "${NOSUFFIX_VERSION}")
+project("khiops-drivers" LANGUAGES CXX VERSION "0.0.0") # The project version cannot accept suffixes, so we cannot use it effectively.
 
 # If compiling with MSVC, select the correct MSVC runtime based on the build type.
 if(MSVC)
