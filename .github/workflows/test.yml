@@ -25,7 +25,7 @@
 # Notes:
 #   - Debug builds on Linux are used to run tests with sanitizers enabled.
 #   - Azure driver's authentication method:
-#     - debug configuration: connection string environment variable
+#     - debug configuration: Workload Identity Federation
 #     - release configuration:
 #       - not on a tag: Workload Identity Federation
 #       - on a tag: connection string environment variable
@@ -146,20 +146,6 @@ jobs:
             *) echo "::error::Unknown driver '${{ matrix.driver }}'" >&2 && exit 1;;
           esac >> "$GITHUB_ENV"
 
-      - name: Test in debug config with blob storage
-        if: runner.os == 'Linux'
-        env:
-          DRIVER: ${{ matrix.driver }}
-          AZURE_STORAGE_CONNECTION_STRING: ${{ matrix.driver == 'azure' && secrets.AZURE_CONNECTION_STRING || '' }}
-        run: ctest --preset "$DRIVER-dbg-testing-blob" --parallel --output-junit test_results_dbg_blob.xml
-
-      - name: Test in debug config with file storage
-        if: matrix.driver == 'azure' && runner.os == 'Linux'
-        env:
-          DRIVER: ${{ matrix.driver }}
-          AZURE_STORAGE_CONNECTION_STRING: ${{ matrix.driver == 'azure' && secrets.AZURE_CONNECTION_STRING || '' }}
-        run: ctest --preset "$DRIVER-dbg-testing-file" --parallel --output-junit test_results_dbg_file.xml
-
       - name: Authenticate to cloud storage service
         uses: ./.github/actions/authenticate-to-cloud-storage-service
         with:
@@ -171,6 +157,18 @@ jobs:
           aws_endpoint_url: ${{ matrix.driver == 's3' && vars.AWS_ENDPOINT_URL || '' }}
           aws_access_key_id: ${{ matrix.driver == 's3' && secrets.AWS_ACCESS_KEY_ID || '' }}
           aws_secret_access_key: ${{ matrix.driver == 's3' && secrets.AWS_SECRET_ACCESS_KEY || '' }}
+
+      - name: Test in debug config with blob storage
+        if: runner.os == 'Linux'
+        env:
+          DRIVER: ${{ matrix.driver }}
+        run: ctest --preset "$DRIVER-dbg-testing-blob" --parallel --output-junit test_results_dbg_blob.xml
+
+      - name: Test in debug config with file storage
+        if: matrix.driver == 'azure' && runner.os == 'Linux'
+        env:
+          DRIVER: ${{ matrix.driver }}
+        run: ctest --preset "$DRIVER-dbg-testing-file" --parallel --output-junit test_results_dbg_file.xml
 
       - name: Test in release config with blob storage
         env:
