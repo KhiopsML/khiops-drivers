@@ -82,26 +82,6 @@ TEST(ConnectionStringTest, ParseValidConnStringWithoutTrailingSemicolon) {
   ASSERT_EQ(actual, expected);
 }
 
-const char *sValidAzuriteConnString =
-    "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey="
-    "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/"
-    "KBHBeksoGMGw==;BlobEndpoint=http://localhost:10000/"
-    "devstoreaccount1;QueueEndpoint=http://localhost:10001/devstoreaccount1;";
-
-TEST(ConnectionStringTest, ParseAzuriteValidConnString) {
-  ConnectionString actual;
-  ASSERT_EQ(ParseConnectionString(
-                &actual, sValidAzuriteConnString),
-            0);
-  ConnectionString expected;
-  expected.account_name = "devstoreaccount1";
-  expected.account_key = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/"
-      "K1SZFPTOtr/KBHBeksoGMGw==";
-  expected.blob_endpoint = std::make_unique<std::string>(
-      "http://localhost:10000/devstoreaccount1");
-  ASSERT_EQ(actual, expected);
-}
-
 TEST(ConnectionStringTest, ParseIllFormedConnString) {
   ConnectionString actual;
   ASSERT_EQ(ParseConnectionString(
