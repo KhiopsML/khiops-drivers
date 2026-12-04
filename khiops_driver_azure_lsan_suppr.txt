@@ -1,2 +1,6 @@
 # Ignore Azure SDK curl share initialization leak
 leak:curl_share_init
+leak:Curl_ssl_scache_create
+leak:Curl_ossl_add_session
+leak:cf_ssl_scache_peer_init
+leak:Curl_ssl_session_create2
