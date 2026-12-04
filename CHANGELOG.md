@@ -32,6 +32,8 @@
   > It somehow worked fine previously but broke recently for an unknown reason.
   > The fix consists of checking if the token (which is an URL query string) already starts with a question mark, and if it is the case, we don't insert another question mark between the URL and the query string.
 
+- (Azure) Fixed undefined behaviour that happened when trying to read the header of an empty file fragment.
+
 ### CMake
 
 - Cleaned/refactored the CMake code.

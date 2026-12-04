@@ -3,7 +3,6 @@
 #include "fixture_storage.hpp"
 #include "khiops_driver_common/driver.h"
 #include "returnval.hpp"
-#include "errorstrings.hpp"
 #include "utils.hpp"
 
 using namespace std;

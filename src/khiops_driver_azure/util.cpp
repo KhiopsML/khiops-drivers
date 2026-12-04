@@ -340,6 +340,11 @@ static int ReadFragment(string *result, bool *stopped_on_termchar, StorageType s
         return -1;
     }
     GetLogger()->debug("Reading a maximum of {} bytes from fragment at URL {} starting at offset {} (can also end if terminator character '{}' is found)...", maxlength, fragment_url, offset, *termchar);
+    if (maxlength == 0ULL) {
+        result->clear();
+        *stopped_on_termchar = false;
+        return 0;
+    }
     string content_read = "";
     unique_ptr<Azure::Core::IO::BodyStream> body_stream;
     Azure::ETag previousETag = version;

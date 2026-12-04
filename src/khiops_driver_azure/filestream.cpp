@@ -62,6 +62,9 @@ int PopulateFileReader(FileReader *file_reader, StorageType storage_type, const 
 
         if (fragment_index == 0ULL) {
             possible_header_length = min(fragment_sizes[fragment_index], MAX_HEADER_LENGTH);
+            if (possible_header_length == 0ULL) {
+                there_may_be_a_header = false;
+            }
         }
 
         if (there_may_be_a_header) {
