@@ -67,7 +67,7 @@ jobs:
           - macos26
           - windows2025vs2026
         include:
-          - {os: debian12         , host: ubuntu-26.04       , img: debian:12    }
+          - {os: debian12         , host: ubuntu-24.04       , img: debian:12    } # Ubuntu 24.04 as host to fix old GCC+ASAN issue that is not fixed on Ubuntu 26.04 (/proc/sys/vm/mmap_rnd_bits must be 28 or less so that ASAN works with the old GCC).
           - {os: debian13         , host: ubuntu-26.04       , img: debian:13    }
           - {os: ubuntu2004       , host: ubuntu-26.04       , img: ubuntu:20.04 }
           - {os: ubuntu2204       , host: ubuntu-26.04       , img: ubuntu:22.04 }
