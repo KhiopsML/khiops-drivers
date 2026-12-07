@@ -123,6 +123,13 @@ jobs:
           submodules: recursive  # Fetch the vcpkg submodule of each driver.
           fetch-depth: 0
 
+      - name: Cache vcpkg cache
+        if: github.ref_type != 'tag'
+        uses: ./.github/actions/cache-vcpkg-cache
+        with:
+          driver: ${{ matrix.driver }}
+          os: ${{ matrix.os }}
+
       - name: Build in debug config # Only for tests with sanitizers that we run on Linux.
         if: runner.os == 'Linux'
         env:
