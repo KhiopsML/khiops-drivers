@@ -11,12 +11,6 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install Python
-      uses: actions/setup-python@v7
-      with:
-        python-version: '3.15'
-        check-latest: true
-
     - name: Create virtual env
       id: create-venv
       shell: bash
@@ -36,7 +30,7 @@ runs:
       shell: bash
       env:
         KHIOPS_CORE_VERSION: ${{ inputs.khiops-core-version }}
-      run: pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
+      run: python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
 
     - name: Add Intel MPI DLL to PATH
       if: runner.os == 'Windows'

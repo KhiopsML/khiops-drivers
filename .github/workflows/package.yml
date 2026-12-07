@@ -227,6 +227,10 @@ jobs:
             ;;
           esac
 
+      - name: Install Python # For the next step.
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/install-python
+
       - name: Install Khiops core
         id: install-khiops-core
         if: runner.os == 'Windows'
@@ -432,6 +436,9 @@ jobs:
         with:
           name: ${{ matrix.pkgformat == 'sdist' && format('driver-{0}-sdist', matrix.driver) || format('driver-{0}-{1}', matrix.driver, matrix.wheel) }}
           path: pkg
+
+      - name: Install Python
+        uses: ./.github/actions/install-python
 
       - name: Install Khiops Core
         uses: ./.github/actions/install-khiops-core-with-pip

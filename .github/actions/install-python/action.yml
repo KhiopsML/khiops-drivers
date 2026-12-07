@@ -1,0 +1,51 @@
+name: Install Python
+description: |
+  On Windows and macOS, install Python using actions/setup-python.
+  On Linux, install Python with the system package manager.
+  On old versions of Linux distributions, we have to explicitly install a newer version of Python than the default one.
+runs:
+  using: composite
+  steps:
+    - name: Install Python
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        source /etc/os-release
+        case "$ID" in
+          debian|ubuntu)
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            if [[ "$ID" == ubuntu && "$VERSION_ID" == 20.04 ]]; then
+              apt-get install -y --no-install-recommends software-properties-common ca-certificates
+              add-apt-repository -y universe
+              apt-get update
+              apt-get install -y --no-install-recommends python3.9 python3.9-venv
+              PYTHON=python3.9
+            else
+              apt-get install -y --no-install-recommends python3 python3-venv ca-certificates
+              PYTHON=python3
+            fi
+          ;;
+          rocky)
+            if [ "$VERSION_ID" == 8.10 ]; then
+              dnf install -y python3.12 python3.12-pip ca-certificates
+              PYTHON=python3.12
+            else
+              dnf install -y python3 python3-pip ca-certificates
+              PYTHON=python3
+            fi
+          ;;
+        esac
+        PATH_TO_PYTHON="$(command -v "$PYTHON")"
+        IDEAL_PATH_TO_PYTHON="$(dirname "$PATH_TO_PYTHON")/python"
+        if [ "$PYTHON" != python ]; then
+          [ ! -f "$IDEAL_PATH_TO_PYTHON" ] || { echo "::error::The Python command just installed is not named 'python' but the 'python' command already exists." >&2; exit 1; }
+          ln -s "$PATH_TO_PYTHON" "$IDEAL_PATH_TO_PYTHON"
+        fi
+
+    - name: Install Python
+      if: runner.os != 'Linux'
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.15'
+        check-latest: true
