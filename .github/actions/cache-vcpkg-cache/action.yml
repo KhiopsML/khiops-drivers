@@ -10,7 +10,7 @@ inputs:
     description: The name of the driver among 'azure', 'gcs', 's3'
     required: true
   os:
-    description: The name of the OS like 'ubuntu-26.04-arm' or 'rockylinux-10'
+    description: The name of the OS like 'ubuntu2604arm' or 'rockylinux10'
     required: true
 runs:
   using: composite
