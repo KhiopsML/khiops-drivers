@@ -80,15 +80,13 @@ TEST(GCSDriverTest, Concat) {
   const std::string bucket = "data-test-khiops-driver-gcs";
 
   // Generate unique temporary path prefix using UUID
-  std::string temp_prefix =
-      (std::ostringstream()
-       << "tmp_test_concat_" << boost::uuids::random_generator()() << "/")
-          .str();
+  std::ostringstream oss;
+  oss << "tmp_test_concat_" << boost::uuids::random_generator()() << "/";
+  std::string temp_prefix = oss.str();
 
-  std::string outputAsString =
-      (std::ostringstream() << "gs://" << bucket << "/" << temp_prefix
-                            << "driver_concat_test_output")
-          .str();
+  oss.str(""); oss.clear();
+  oss << "gs://" << bucket << "/" << temp_prefix << "driver_concat_test_output";
+  std::string outputAsString = oss.str();
 
   const char *output = outputAsString.c_str();
   const char *reference = "gs://data-test-khiops-driver-gcs/khiops_data/"
@@ -177,16 +175,14 @@ TEST(GCSDriverTest, ComposeMultifile) {
   const std::string bucket = "data-test-khiops-driver-gcs";
 
   // Generate unique temporary path prefix using UUID
-  std::string temp_prefix =
-      (std::ostringstream() << "tmp_test_compose_multifile_"
-                            << boost::uuids::random_generator()() << "/")
-          .str();
+  std::ostringstream oss;
+  oss << "tmp_test_compose_multifile_" << boost::uuids::random_generator()() << "/";
+  std::string temp_prefix = oss.str();
 
   // Globbing pattern for output files
-  std::string outputPattern =
-      (std::ostringstream()
-       << "gs://" << bucket << "/" << temp_prefix << "Adult-renamed-*.txt")
-          .str();
+  oss.str(""); oss.clear();
+  oss << "gs://" << bucket << "/" << temp_prefix << "Adult-renamed-*.txt";
+  std::string outputPattern = oss.str();
 
   const char *output_pattern = outputPattern.c_str();
 
