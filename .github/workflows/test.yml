@@ -53,33 +53,33 @@ jobs:
       matrix:
         driver: [azure, gcs, s3]
         os:
-          - debian-12
-          - debian-13
-          - ubuntu-20.04
-          - ubuntu-22.04
-          - ubuntu-24.04
-          - ubuntu-26.04
-          - ubuntu-22.04-arm
-          - ubuntu-24.04-arm
-          - ubuntu-26.04-arm
-          - rockylinux-9
-          - rockylinux-10
-          - macos-26
-          - windows-2025vs2026
+          - debian12
+          - debian13
+          - ubuntu2004
+          - ubuntu2204
+          - ubuntu2404
+          - ubuntu2604
+          - ubuntu2204arm
+          - ubuntu2404arm
+          - ubuntu2604arm
+          - rockylinux9
+          - rockylinux10
+          - macos26
+          - windows2025vs2026
         include:
-          - {os: debian-12         , host: ubuntu-26.04       , img: debian:12    }
-          - {os: debian-13         , host: ubuntu-26.04       , img: debian:13    }
-          - {os: ubuntu-20.04      , host: ubuntu-26.04       , img: ubuntu:20.04 }
-          - {os: ubuntu-22.04      , host: ubuntu-26.04       , img: ubuntu:22.04 }
-          - {os: ubuntu-24.04      , host: ubuntu-26.04       , img: ubuntu:24.04 }
-          - {os: ubuntu-26.04      , host: ubuntu-26.04       , img: ubuntu:26.04 }
-          - {os: ubuntu-22.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:22.04 }
-          - {os: ubuntu-24.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:24.04 }
-          - {os: ubuntu-26.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:26.04 }
-          - {os: rockylinux-9      , host: ubuntu-26.04       , img: rockylinux:9 }
-          - {os: rockylinux-10     , host: ubuntu-26.04       , img: rockylinux:10}
-          - {os: macos-26          , host: macos-26           , img: null         }
-          - {os: windows-2025vs2026, host: windows-2025-vs2026, img: null         }
+          - {os: debian12         , host: ubuntu-26.04       , img: debian:12    }
+          - {os: debian13         , host: ubuntu-26.04       , img: debian:13    }
+          - {os: ubuntu2004       , host: ubuntu-26.04       , img: ubuntu:20.04 }
+          - {os: ubuntu2204       , host: ubuntu-26.04       , img: ubuntu:22.04 }
+          - {os: ubuntu2404       , host: ubuntu-26.04       , img: ubuntu:24.04 }
+          - {os: ubuntu2604       , host: ubuntu-26.04       , img: ubuntu:26.04 }
+          - {os: ubuntu2204arm    , host: ubuntu-26.04-arm   , img: ubuntu:22.04 }
+          - {os: ubuntu2404arm    , host: ubuntu-26.04-arm   , img: ubuntu:24.04 }
+          - {os: ubuntu2604arm    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 }
+          - {os: rockylinux9      , host: ubuntu-26.04       , img: rockylinux:9 }
+          - {os: rockylinux10     , host: ubuntu-26.04       , img: rockylinux:10}
+          - {os: macos26          , host: macos-26           , img: null         }
+          - {os: windows2025vs2026, host: windows-2025-vs2026, img: null         }
     environment:
       name: azure
       deployment: false

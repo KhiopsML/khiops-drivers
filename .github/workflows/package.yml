@@ -70,31 +70,31 @@ jobs:
       matrix: &cpack-matrix
         driver: &drivers [azure, gcs, s3]
         pkg:
-          - debian-12-deb
-          - debian-13-deb
-          - ubuntu-20.04-deb
-          - ubuntu-22.04-deb
-          - ubuntu-24.04-deb
-          - ubuntu-26.04-deb
-          - ubuntu-22.04-arm-deb
-          - ubuntu-24.04-arm-deb
-          - ubuntu-26.04-arm-deb
-          - rockylinux-9-rpm
-          - rockylinux-10-rpm
-          - windows-2025vs2026-zip
+          - debian12-deb
+          - debian13-deb
+          - ubuntu2004-deb
+          - ubuntu2204-deb
+          - ubuntu2404-deb
+          - ubuntu2604-deb
+          - ubuntu2204arm-deb
+          - ubuntu2404arm-deb
+          - ubuntu2604arm-deb
+          - rockylinux9-rpm
+          - rockylinux10-rpm
+          - windows2025vs2026-zip
         include:
-          - {pkg: debian-12-deb         , host: ubuntu-26.04       , img: debian:12    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian12:latest       , pkgformat: deb}
-          - {pkg: debian-13-deb         , host: ubuntu-26.04       , img: debian:13    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian13:latest       , pkgformat: deb}
-          - {pkg: ubuntu-20.04-deb      , host: ubuntu-26.04       , img: ubuntu:20.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu20.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu-22.04-deb      , host: ubuntu-26.04       , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu-24.04-deb      , host: ubuntu-26.04       , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu-26.04-deb      , host: ubuntu-26.04       , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu-22.04-arm-deb  , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04-arm:latest, pkgformat: deb}
-          - {pkg: ubuntu-24.04-arm-deb  , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04-arm:latest, pkgformat: deb}
-          - {pkg: ubuntu-26.04-arm-deb  , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04-arm:latest, pkgformat: deb}
-          - {pkg: rockylinux-9-rpm      , host: ubuntu-26.04       , img: rockylinux:9 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky9:latest         , pkgformat: rpm}
-          - {pkg: rockylinux-10-rpm     , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
-          - {pkg: windows-2025vs2026-zip, host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
+          - {pkg: debian12-deb         , host: ubuntu-26.04       , img: debian:12    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian12:latest       , pkgformat: deb}
+          - {pkg: debian13-deb         , host: ubuntu-26.04       , img: debian:13    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian13:latest       , pkgformat: deb}
+          - {pkg: ubuntu2004-deb       , host: ubuntu-26.04       , img: ubuntu:20.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu20.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu2204-deb       , host: ubuntu-26.04       , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu2404-deb       , host: ubuntu-26.04       , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu2604-deb       , host: ubuntu-26.04       , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04:latest    , pkgformat: deb}
+          - {pkg: ubuntu2204arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04-arm:latest, pkgformat: deb}
+          - {pkg: ubuntu2404arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04-arm:latest, pkgformat: deb}
+          - {pkg: ubuntu2604arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04-arm:latest, pkgformat: deb}
+          - {pkg: rockylinux9-rpm      , host: ubuntu-26.04       , img: rockylinux:9 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky9:latest         , pkgformat: rpm}
+          - {pkg: rockylinux10-rpm     , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
+          - {pkg: windows2025vs2026-zip, host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
     steps:
       - &export-linux-os-identification
         name: Export OS identification
@@ -344,12 +344,12 @@ jobs:
       fail-fast: false
       matrix:
         driver: *drivers
-        pkg: [ubuntu-26.04-wheel, ubuntu-26.04-arm-wheel, macos-26-wheel, windows-2025vs2026-wheel]
+        pkg: [ubuntu2604-wheel, ubuntu2604arm-wheel, macos26-wheel, windows2025vs2026-wheel]
         include:
-          - {pkg: ubuntu-26.04-wheel      , host: ubuntu-26.04       }
-          - {pkg: ubuntu-26.04-arm-wheel  , host: ubuntu-26.04-arm   }
-          - {pkg: macos-26-wheel          , host: macos-26           }
-          - {pkg: windows-2025vs2026-wheel, host: windows-2025-vs2026}
+          - {pkg: ubuntu2604-wheel       , host: ubuntu-26.04       }
+          - {pkg: ubuntu2604arm-wheel    , host: ubuntu-26.04-arm   }
+          - {pkg: macos26-wheel          , host: macos-26           }
+          - {pkg: windows2025vs2026-wheel, host: windows-2025-vs2026}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -384,33 +384,33 @@ jobs:
         pkgformat: [sdist, wheel]
         driver: *drivers
         os:
-          - debian-12
-          - debian-13
-          - ubuntu-20.04
-          - ubuntu-22.04
-          - ubuntu-24.04
-          - ubuntu-26.04
-          - ubuntu-22.04-arm
-          - ubuntu-24.04-arm
-          - ubuntu-26.04-arm
-          - rockylinux-9
-          - rockylinux-10
-          - macos-26
-          - windows-2025vs2026
+          - debian12
+          - debian13
+          - ubuntu2004
+          - ubuntu2204
+          - ubuntu2404
+          - ubuntu2604
+          - ubuntu2204arm
+          - ubuntu2404arm
+          - ubuntu2604arm
+          - rockylinux9
+          - rockylinux10
+          - macos26
+          - windows2025vs2026
         include:
-          - {os: debian-12         , host: ubuntu-26.04       , img: debian:12    , wheel: ubuntu-26.04-wheel      }
-          - {os: debian-13         , host: ubuntu-26.04       , img: debian:13    , wheel: ubuntu-26.04-wheel      }
-          - {os: ubuntu-20.04      , host: ubuntu-26.04       , img: ubuntu:20.04 , wheel: ubuntu-26.04-wheel      }
-          - {os: ubuntu-22.04      , host: ubuntu-26.04       , img: ubuntu:22.04 , wheel: ubuntu-26.04-wheel      }
-          - {os: ubuntu-24.04      , host: ubuntu-26.04       , img: ubuntu:24.04 , wheel: ubuntu-26.04-wheel      }
-          - {os: ubuntu-26.04      , host: ubuntu-26.04       , img: ubuntu:26.04 , wheel: ubuntu-26.04-wheel      }
-          - {os: ubuntu-22.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , wheel: ubuntu-26.04-arm-wheel  }
-          - {os: ubuntu-24.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , wheel: ubuntu-26.04-arm-wheel  }
-          - {os: ubuntu-26.04-arm  , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , wheel: ubuntu-26.04-arm-wheel  }
-          - {os: rockylinux-9      , host: ubuntu-26.04       , img: rockylinux:9 , wheel: ubuntu-26.04-wheel      }
-          - {os: rockylinux-10     , host: ubuntu-26.04       , img: rockylinux:10, wheel: ubuntu-26.04-wheel      }
-          - {os: macos-26          , host: macos-26           , img: null         , wheel: macos-26-wheel          }
-          - {os: windows-2025vs2026, host: windows-2025-vs2026, img: null         , wheel: windows-2025vs2026-wheel}
+          - {os: debian12         , host: ubuntu-26.04       , img: debian:12    , wheel: ubuntu2604-wheel       }
+          - {os: debian13         , host: ubuntu-26.04       , img: debian:13    , wheel: ubuntu2604-wheel       }
+          - {os: ubuntu2004       , host: ubuntu-26.04       , img: ubuntu:20.04 , wheel: ubuntu2604-wheel       }
+          - {os: ubuntu2204       , host: ubuntu-26.04       , img: ubuntu:22.04 , wheel: ubuntu2604-wheel       }
+          - {os: ubuntu2404       , host: ubuntu-26.04       , img: ubuntu:24.04 , wheel: ubuntu2604-wheel       }
+          - {os: ubuntu2604       , host: ubuntu-26.04       , img: ubuntu:26.04 , wheel: ubuntu2604-wheel       }
+          - {os: ubuntu2204arm    , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , wheel: ubuntu2604arm-wheel    }
+          - {os: ubuntu2404arm    , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , wheel: ubuntu2604arm-wheel    }
+          - {os: ubuntu2604arm    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , wheel: ubuntu2604arm-wheel    }
+          - {os: rockylinux9      , host: ubuntu-26.04       , img: rockylinux:9 , wheel: ubuntu2604-wheel       }
+          - {os: rockylinux10     , host: ubuntu-26.04       , img: rockylinux:10, wheel: ubuntu2604-wheel       }
+          - {os: macos26          , host: macos-26           , img: null         , wheel: macos26-wheel          }
+          - {os: windows2025vs2026, host: windows-2025-vs2026, img: null         , wheel: windows2025vs2026-wheel}
     environment:
       name: azure
       deployment: false
