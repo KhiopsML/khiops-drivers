@@ -38,7 +38,7 @@ runs:
         KHIOPS_CORE_VERSION: ${{ inputs.khiops-core-version }}
       run: pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
 
-    - name: Add Intel MPI DLL to PATH [Windows]
+    - name: Add Intel MPI DLL to PATH
       if: runner.os == 'Windows'
       shell: bash
       env:
