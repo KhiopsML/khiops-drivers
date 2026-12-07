@@ -58,7 +58,11 @@
 
 - Refactored the CI scripts.
 
+- Added Markdown documentation file about Azure CLI authentication.
+
 - Add caching of vcpkg cache.
+
+- Added Markdown documentation file about caching the vcpkg cache.
 
 - The `test` workflow now uploads test results of debug configuration in addition to release configuration results.
 
