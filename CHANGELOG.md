@@ -42,6 +42,12 @@
 
   > Previously, on Windows, the dependencies of the S3 driver were provided as shared libraries (DLLs) next to the driver's DLL.
 
+- Set the project version to 0.0.0 since the `project` command does not support any `-a`, `-b`, `-rc` suffix.
+
+  > Previously, we created a "no-suffix" variant of the version, where the suffix was stripped, to use that in the `project` command.
+  > The version that is really important to us is the version stored in the metadata of the generated packages (with the suffix).
+  > So now, it is clear that we do not use the project version.
+
 ### CI
 
 - Removed unused workflow `hosted-pure-workflow.yml`.
