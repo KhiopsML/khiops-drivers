@@ -34,6 +34,8 @@
 
 - (Azure) Fixed undefined behaviour that happened when trying to read the header of an empty file fragment.
 
+- (Azure) Fixed warnings appearing on macOS about useless `std::move` calls. These calls were removed.
+
 ### CMake
 
 - Cleaned/refactored the CMake code.
