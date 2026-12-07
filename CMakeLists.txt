@@ -110,7 +110,6 @@ function(configure_driver_package NAME SUMMARY DESC)
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${SUMMARY}")
     set(CPACK_PACKAGE_DESCRIPTION "${DESC}")
     set(CPACK_VERBATIM_VARIABLES YES)
-    set(CPACK_PACKAGE_INSTALL_DIRECTORY "${CPACK_PACKAGE_NAME}") ################################ À SUPPRIMER ???
     set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/packages")
 
     # === DEB ===
