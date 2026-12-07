@@ -20,7 +20,7 @@ runs:
       shell: bash
       run: echo "path=$HOME/.cache/vcpkg" >> "$GITHUB_OUTPUT"
 
-    - name: Get date
+    - name: Get date # Resolution of one hour
       id: get-date
       shell: bash
       run: echo "date=$(date -u +%Y-%m-%d:%H)" >> "$GITHUB_OUTPUT"
