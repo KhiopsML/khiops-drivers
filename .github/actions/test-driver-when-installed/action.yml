@@ -55,27 +55,11 @@ runs:
         aws_access_key_id: ${{ inputs.aws_access_key_id }}
         aws_secret_access_key: ${{ inputs.aws_secret_access_key }}
 
-    - name: Enable driver logs [Linux]
-      if: runner.os == 'Linux'
-      shell: bash
-      env:
-        DRIVER: ${{ inputs.driver }}
-      run: |
-        case "$DRIVER" in
-          azure)
-            echo "AZURE_DRIVER_LOGLEVEL=warning" >> "$GITHUB_ENV"
-            echo "AZURE_DRIVER_LOGFILE=/dev/stderr" >> "$GITHUB_ENV"
-            ;;
-          gcs)
-            echo "GCS_DRIVER_LOGLEVEL=warning" >> "$GITHUB_ENV"
-            echo "GCS_DRIVER_LOGFILE=/dev/stderr" >> "$GITHUB_ENV"
-            ;;
-          s3)
-            echo "S3_DRIVER_LOGLEVEL=warning" >> "$GITHUB_ENV"
-            echo "S3_DRIVER_LOGFILE=/dev/stderr" >> "$GITHUB_ENV"
-            ;;
-          *) echo "Unknown driver '$DRIVER'" >&2 && exit 1;;
-        esac
+    - name: Enable driver logs # Logs are displayed on test failure.
+      uses: ./.github/actions/enable-driver-logs
+      with:
+        driver: ${{ matrix.driver }}
+        level: trace
 
     - name: Test Khiops with driver on Iris dataset
       uses: ./.github/actions/test-khiops-on-iris

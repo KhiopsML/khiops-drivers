@@ -1,0 +1,26 @@
+name: Enable driver logs
+description: Allow the driver to log to the standard error stream. Supports only Linux and macOS.
+inputs:
+  driver:
+    description: The driver which logs are to be enabled, among 'azure', 'gcs', 's3'
+    required: true
+  level:
+    description: The log level among (from silent to most verbose) 'off', 'critical', 'error', 'warning', 'info' (the default), 'debug', 'trace'
+    required: false
+    default: info
+runs:
+  using: composite
+  steps:
+    - name: Enable driver logs
+      if: runner.os == 'Linux' || runner.os == 'macOS'
+      shell: bash
+      env:
+        DRIVER: ${{ inputs.driver }}
+        LEVEL: ${{ inputs.level }}
+      run: |
+        case "$DRIVER" in
+          azure) echo "AZURE_DRIVER_LOGLEVEL=$LEVEL"; echo "AZURE_DRIVER_LOGFILE=/dev/stderr";;
+          gcs)     echo "GCS_DRIVER_LOGLEVEL=$LEVEL";   echo "GCS_DRIVER_LOGFILE=/dev/stderr";;
+          s3)       echo "S3_DRIVER_LOGLEVEL=$LEVEL";    echo "S3_DRIVER_LOGFILE=/dev/stderr";;
+          *) echo "::error::Unknown driver '$DRIVER'." >&2 && exit 1;;
+        esac >> "$GITHUB_ENV"

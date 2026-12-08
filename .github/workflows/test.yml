@@ -144,14 +144,10 @@ jobs:
           cmake --preset "$DRIVER-rel-testing"; cmake --build --preset "$DRIVER-rel-testing"
 
       - name: Enable driver logs # Logs are displayed on test failure.
-        if: runner == 'Linux' || runner == 'macOS'
-        run: |
-          case ${{ matrix.driver }} in
-            azure) echo "AZURE_DRIVER_LOGLEVEL=warning"; echo "AZURE_DRIVER_LOGFILE=/dev/stderr";;
-            gcs)     echo "GCS_DRIVER_LOGLEVEL=warning";   echo "GCS_DRIVER_LOGFILE=/dev/stderr";;
-            s3)       echo "S3_DRIVER_LOGLEVEL=warning";    echo "S3_DRIVER_LOGFILE=/dev/stderr";;
-            *) echo "::error::Unknown driver '${{ matrix.driver }}'" >&2 && exit 1;;
-          esac >> "$GITHUB_ENV"
+        uses: ./.github/actions/enable-driver-logs
+        with:
+          driver: ${{ matrix.driver }}
+          level: trace
 
       - name: Authenticate to cloud storage service
         uses: ./.github/actions/authenticate-to-cloud-storage-service
