@@ -10,6 +10,14 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       run: |
+        if command -v python; then
+          echo "Python is already installed; checking version..."
+          [[ "$(python --version)" =~ ^Python' '([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::Failed to check Python version." >&2; exit 1; }
+          [[ ${BASH_REMATCH[1]} -ge 3 && ${BASH_REMATCH[2]} -ge 9 ]] || { echo "::error::Detected Python version that is too old and already using name 'python'." >&2; exit 1; }
+          echo "Version is compatible."
+          exit 0
+        fi
+        echo "Python is not yet installed; installing..."
         source /etc/os-release
         case "$ID" in
           debian|ubuntu)

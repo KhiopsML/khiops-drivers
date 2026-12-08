@@ -11,6 +11,9 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Install Python
+      uses: ./.github/actions/install-python
+
     - name: Create virtual env
       id: create-venv
       shell: bash
