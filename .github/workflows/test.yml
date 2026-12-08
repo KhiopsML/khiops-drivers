@@ -34,9 +34,9 @@ name: test
 
 on:
   push:
-    branches: ['*']
+    branches: ["*"]
   pull_request:
-    branches: ['*']
+    branches: ["*"]
   workflow_dispatch: # Manual
 
 defaults:
