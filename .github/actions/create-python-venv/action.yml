@@ -1,0 +1,20 @@
+name: Create Python virtual environment
+description: Create and activate a Python virtual environment using uv
+inputs:
+  venv-path:
+    description: Where to create the virtual environment
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Create venv
+      id: create-venv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: latest-known
+        require-checksums: true
+        enable-cache: false
+        venv-path: ${{ inputs.venv }}
+        activate-environment: true
+        no-project: true
+        python-version: 3.15.2

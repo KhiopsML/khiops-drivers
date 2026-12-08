@@ -1,0 +1,12 @@
+name: Fix GITHUB_PATH
+description: Fix GITHUB_PATH that is erased when appending to it on containers which images that do not set PATH, such as Rocky Linux
+runs:
+  using: composite
+  steps:
+    - name: Fix GITHUB_PATH
+      shell: bash
+      run: |
+        IFS=: read -r -a PATH_ENTRIES <<< "$PATH"
+        for ((I=${#PATH_ENTRIES[@]} - 1; I >= 0; I--)); do
+          echo "${PATH_ENTRIES[I]}" >> "$GITHUB_PATH"
+        done

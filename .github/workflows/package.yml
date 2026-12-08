@@ -37,6 +37,7 @@ defaults:
 
 env:
   KHIOPS_CORE_VERSION: 11.0.2  # Khiops Core version used in testing jobs
+  PYTHON_VENV_PATH: venv
 
 jobs:
   check-version:
@@ -227,12 +228,19 @@ jobs:
             ;;
           esac
 
-      - name: Install Khiops core
-        id: install-khiops-core
+      - name: Create Python virtual environment
         if: runner.os == 'Windows'
-        uses: ./.github/actions/install-khiops-core-with-pip
+        uses: ./.github/actions/create-python-venv
         with:
-          khiops-core-version: ${{ env.KHIOPS_CORE_VERSION }}
+          venv-path: ${{ env.PYTHON_VENV_PATH }}
+
+      - name: Install Khiops Core from its Python package
+        if: runner.os == 'Windows'
+        run: uv pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
+
+      - name: Add impi DLL to PATH
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/add-impi-dll-to-windows-path
 
       - name: Download package stored as artifact
         uses: actions/download-artifact@v8
@@ -250,14 +258,12 @@ jobs:
 
       - name: Extract zip package and install driver
         if: runner.os == 'Windows'
-        env:
-          VENV_DIR: ${{ steps.install-khiops-core.outputs.venv-dir }}
         run: |
           ZIPFILE="$(find artifacts -iname '*.zip' -print -quit)"
           [ -n "$ZIPFILE" ] || { echo "Driver zip not found." >&2; exit 1; }
           TMPDIR="$(mktemp -d)"
           python -c 'import shutil, sys; shutil.unpack_archive(sys.argv[1], sys.argv[2])' "$ZIPFILE" "$TMPDIR"
-          find "$TMPDIR" -iname '*.dll' -exec cp {} "$VENV_DIR/Scripts" \;
+          find "$TMPDIR" -iname '*.dll' -exec cp {} "$PYTHON_VENV_PATH/Scripts" \;
 
       - uses: ./.github/actions/test-driver-when-installed
         with:
@@ -433,10 +439,21 @@ jobs:
           name: ${{ matrix.pkgformat == 'sdist' && format('driver-{0}-sdist', matrix.driver) || format('driver-{0}-{1}', matrix.driver, matrix.wheel) }}
           path: pkg
 
-      - name: Install Khiops Core
-        uses: ./.github/actions/install-khiops-core-with-pip
+      - name: Fix GITHUB_PATH
+        if: startsWith(matrix.os, 'rockylinux')
+        uses: ./.github/actions/fix-github-path
+
+      - name: Create Python virtual environment
+        uses: ./.github/actions/create-python-venv
         with:
-          khiops-core-version: ${{ env.KHIOPS_CORE_VERSION }}
+          venv-path: ${{ env.PYTHON_VENV_PATH }}
+
+      - name: Install Khiops Core from its Python package
+        run: uv pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
+
+      - name: Add impi DLL to PATH
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/add-impi-dll-to-windows-path
 
       - *export-linux-os-identification
 
@@ -463,11 +480,11 @@ jobs:
 
       - name: Install package containing driver
         if: matrix.pkgformat == 'sdist'
-        run: pip install pkg/khiops_driver_${{ matrix.driver }}-*.tar.gz
+        run: uv pip install pkg/khiops_driver_${{ matrix.driver }}-*.tar.gz
 
       - name: Install package containing driver
         if: matrix.pkgformat == 'wheel'
-        run: pip install --find-links=pkg --no-index khiops-driver-${{ matrix.driver }}
+        run: uv pip install --find-links=pkg --no-index khiops-driver-${{ matrix.driver }}
 
       - uses: ./.github/actions/test-driver-when-installed
         with:

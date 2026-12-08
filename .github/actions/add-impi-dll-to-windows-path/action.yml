@@ -1,0 +1,19 @@
+name: Add impi DLL to Windows PATH
+description: Add impi DLL to PATH on Windows
+inputs:
+  search-dir:
+    description: The directory where to find impi recursively
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Add impi DLL to PATH
+      if: runner.os == 'Windows'
+      shell: bash
+      env:
+        SEARCH_DIR: ${{ inputs.search-dir }}
+      run: |
+        IMPI_DLL="$(find "$SEARCH_DIR" -type f -iname impi.dll -print -quit)"
+        [ -n "$IMPI_DLL" ] || { echo "impi.dll not found in '$SEARCH_DIR'" >&2 && exit 1; }
+        echo "Found impi.dll at '$IMPI_DLL'."
+        echo "$(realpath $(dirname "$IMPI_DLL"))" >> "$GITHUB_PATH"
