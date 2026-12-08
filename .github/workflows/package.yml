@@ -241,6 +241,8 @@ jobs:
       - name: Add impi DLL to PATH
         if: runner.os == 'Windows'
         uses: ./.github/actions/add-impi-dll-to-windows-path
+        with:
+          search-dir: ${{ env.PYTHON_VENV_PATH }}
 
       - name: Download package stored as artifact
         uses: actions/download-artifact@v8
@@ -454,6 +456,8 @@ jobs:
       - name: Add impi DLL to PATH
         if: runner.os == 'Windows'
         uses: ./.github/actions/add-impi-dll-to-windows-path
+        with:
+          search-dir: ${{ env.PYTHON_VENV_PATH }}
 
       - *export-linux-os-identification
 
