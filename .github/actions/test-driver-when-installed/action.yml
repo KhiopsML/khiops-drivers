@@ -43,6 +43,16 @@ runs:
       with:
         driver: ${{ inputs.driver }}
 
+    - name: Install SSL/TLS certificates # Needed by the drivers
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        source /etc/os-release
+        case "$ID" in
+          debian|ubuntu) apt-get update; apt-get install -y ca-certificates;;
+          rocky) dnf install -y ca-certificates;;
+        esac
+
     - name: Authenticate to cloud storage service
       uses: ./.github/actions/authenticate-to-cloud-storage-service
       with:
