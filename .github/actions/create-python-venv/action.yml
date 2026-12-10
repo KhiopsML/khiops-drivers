@@ -17,4 +17,4 @@ runs:
         venv-path: ${{ inputs.venv-path }}
         activate-environment: true
         no-project: true
-        python-version: 3.15.2
+        python-version: "3.15"
