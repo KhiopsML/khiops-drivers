@@ -96,6 +96,8 @@ jobs:
           - {pkg: rockylinux9-rpm      , host: ubuntu-26.04       , img: rockylinux:9 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky9:latest         , pkgformat: rpm}
           - {pkg: rockylinux10-rpm     , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
           - {pkg: windows2025vs2026-zip, host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
+    env:
+      VCPKG_ROOT: "" # Fix needed to use CMake for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable. We have our own vcpkg, one for each driver.
     steps:
       - uses: ./.github/actions/export-linux-os-identification
 
@@ -134,18 +136,12 @@ jobs:
         uses: lukka/get-cmake@v3.30.3
 
       - name: Generate build system
-        env:
-          VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
         run: cmake --preset $CMAKE_PRESET
 
       - name: Build driver
-        env:
-          VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
         run: cmake --build --preset $CMAKE_PRESET
 
       - name: Create package
-        env:
-          VCPKG_ROOT: "" # Fix for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable.
         run: cpack --preset $CPACK_PRESET
 
       - name: Rename deb package
