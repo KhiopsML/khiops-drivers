@@ -82,10 +82,30 @@ runs:
         KHIOPS_API_MODE: true
         KHIOPS_MPI_VERBOSE: ${{ inputs.show-openmpi-errors }}
       run: |
-        set -euo pipefail
+        set -uo pipefail
         cd "${{ inputs.test-root }}/LearningTest/TestKhiops/Standard/Iris"
-        "$KHIOPS_SCRIPT" -b -i test.prm -e results/err.txt
 
+        ulimit -c unlimited
+        echo "core_pattern=$(cat /proc/sys/kernel/core_pattern)"
+        set +e
+        "$KHIOPS_SCRIPT" -b -i test.prm -e results/err.txt
+        status=$?
+        set -e
+
+        core=$(find "$PWD" /tmp -maxdepth 4 -type f -name 'core*' -print -quit)
+        if [[ -n "$core" ]]; then
+          gdb --batch --quiet \
+            -ex 'set pagination off' \
+            -ex 'thread apply all bt full' \
+            "$KHIOPS_SCRIPT" "$core"
+        else
+          echo "No core file found. Check core_pattern above; a piped pattern may send it to the host coredump handler."
+        fi
+        exit "$status"        
+      #fixme
+        # set -euo pipefail
+        # cd "${{ inputs.test-root }}/LearningTest/TestKhiops/Standard/Iris"
+        # "$KHIOPS_SCRIPT" -b -i test.prm -e results/err.txt
     - name: Check test results
       shell: bash
       run: |

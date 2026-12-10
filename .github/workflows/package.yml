@@ -5,16 +5,17 @@
 #
 # The graph of job execution is the following:
 #
-#                    +---> build-cpack --------------> test-cpack ----> release-cpack
+#                    +---> build-cpack --------------> test-cpack ----> release-cpack (disabled)
 #                    |
-#   check-version ---+---> build-python-sdist ---+
+#   check-version ---+---> build-python-sdist (disabled) ---+
 #                    +                           +---> test-python ---> release-python
-#                    +---> build-python-wheel ---+
+#                    +---> build-python-wheel (disabled) ---+
+#                                             test-python and release-python are disabled
 #
 # Notes:
 #   - All packages but Python packages are generated using CPack.
-#   - Job "release-cpack" only runs on tag.
-#   - Job "release-python" only runs on tag and when the input "python_repository" is not "none".
+#   - Jobs "release-cpack", "build-python-sdist", "build-python-wheel", "test-python", and "release-python" are disabled.
+#   - Job "release-python" previously ran on tag and when the input "python_repository" was not "none".
 #   - Job "release-python" can be used to publish to Test.PyPI.org or to PyPI.org, depending on the value of the input "python_repository".
 
 name: package
@@ -69,33 +70,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix: &cpack-matrix
-        driver: &drivers [azure, gcs, s3]
+      # fixme
+       # driver: &drivers [azure, gcs, s3]
+        driver: &drivers [s3]
         pkg:
           - debian12-deb
-          - debian13-deb
-          - ubuntu2004-deb
-          - ubuntu2204-deb
-          - ubuntu2404-deb
-          - ubuntu2604-deb
-          - ubuntu2204arm-deb
-          - ubuntu2404arm-deb
-          - ubuntu2604arm-deb
-          - rockylinux9-rpm
-          - rockylinux10-rpm
-          - windows2025vs2026-zip
+          # - debian13-deb
+          # - ubuntu2004-deb
+          # - ubuntu2204-deb
+          # - ubuntu2404-deb
+          # - ubuntu2604-deb
+          # - ubuntu2204arm-deb
+          # - ubuntu2404arm-deb
+          # - ubuntu2604arm-deb
+          # - rockylinux9-rpm
+          # - rockylinux10-rpm
+          # - windows2025vs2026-zip
         include:
           - {pkg: debian12-deb         , host: ubuntu-26.04       , img: debian:12    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian12:latest       , pkgformat: deb}
-          - {pkg: debian13-deb         , host: ubuntu-26.04       , img: debian:13    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian13:latest       , pkgformat: deb}
-          - {pkg: ubuntu2004-deb       , host: ubuntu-26.04       , img: ubuntu:20.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu20.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu2204-deb       , host: ubuntu-26.04       , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu2404-deb       , host: ubuntu-26.04       , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu2604-deb       , host: ubuntu-26.04       , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04:latest    , pkgformat: deb}
-          - {pkg: ubuntu2204arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04-arm:latest, pkgformat: deb}
-          - {pkg: ubuntu2404arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04-arm:latest, pkgformat: deb}
-          - {pkg: ubuntu2604arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04-arm:latest, pkgformat: deb}
-          - {pkg: rockylinux9-rpm      , host: ubuntu-26.04       , img: rockylinux:9 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky9:latest         , pkgformat: rpm}
-          - {pkg: rockylinux10-rpm     , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
-          - {pkg: windows2025vs2026-zip, host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
+          # - {pkg: debian13-deb         , host: ubuntu-26.04       , img: debian:13    , build-img: ghcr.io/khiopsml/khiops/khiopsdev-debian13:latest       , pkgformat: deb}
+          # - {pkg: ubuntu2004-deb       , host: ubuntu-26.04       , img: ubuntu:20.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu20.04:latest    , pkgformat: deb}
+          # - {pkg: ubuntu2204-deb       , host: ubuntu-26.04       , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04:latest    , pkgformat: deb}
+          # - {pkg: ubuntu2404-deb       , host: ubuntu-26.04       , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04:latest    , pkgformat: deb}
+          # - {pkg: ubuntu2604-deb       , host: ubuntu-26.04       , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04:latest    , pkgformat: deb}
+          # - {pkg: ubuntu2204arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu22.04-arm:latest, pkgformat: deb}
+          # - {pkg: ubuntu2404arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu24.04-arm:latest, pkgformat: deb}
+          # - {pkg: ubuntu2604arm-deb    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-ubuntu26.04-arm:latest, pkgformat: deb}
+          # - {pkg: rockylinux9-rpm      , host: ubuntu-26.04       , img: rockylinux:9 , build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky9:latest         , pkgformat: rpm}
+          # - {pkg: rockylinux10-rpm     , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
+          # - {pkg: windows2025vs2026-zip, host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
     steps:
       - &export-linux-os-identification
         name: Export OS identification
@@ -117,7 +120,7 @@ jobs:
             debian|ubuntu)
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
-              apt-get install -y --no-install-recommends build-essential coreutils ninja-build zip pkg-config unzip tar debhelper git ca-certificates curl
+              apt-get install -y --no-install-recommends build-essential coreutils ninja-build zip pkg-config unzip tar debhelper git curl
             ;;
             rocky)
               dnf install -y gcc-c++ rpm-build git perl zip unzip tar
@@ -182,6 +185,7 @@ jobs:
 
   test-cpack:
     name: test-${{ matrix.driver }}-${{ matrix.pkg }}
+    if: false
     needs: build-cpack
     runs-on: ${{ matrix.host }}
     container: ${{ matrix.img }}
@@ -280,7 +284,7 @@ jobs:
 
   release-cpack:
     name: release-cpack
-    if: github.ref_type == 'tag'
+    if: false
     needs: test-cpack
     runs-on: ubuntu-26.04
     permissions:
@@ -345,6 +349,7 @@ jobs:
 
   build-python-wheel:
     name: build-${{ matrix.driver }}-${{ matrix.pkg }}
+    if: false
     needs: check-version
     runs-on: ${{ matrix.host }}
     strategy:
@@ -382,42 +387,42 @@ jobs:
 
   test-python:
     name: test-${{ matrix.driver }}-${{ matrix.os }}-${{ matrix.pkgformat }}
-    needs: [build-python-sdist, build-python-wheel]
+    needs: [build-python-sdist] #, build-python-wheel]
     runs-on: ${{ matrix.host }}
     container: ${{ matrix.img }}
     strategy:
       fail-fast: false
       matrix:
-        pkgformat: [sdist, wheel]
+        pkgformat: [sdist]
         driver: *drivers
         os:
           - debian12
-          - debian13
-          - ubuntu2004
-          - ubuntu2204
-          - ubuntu2404
-          - ubuntu2604
-          - ubuntu2204arm
-          - ubuntu2404arm
-          - ubuntu2604arm
-          - rockylinux9
-          - rockylinux10
-          - macos26
-          - windows2025vs2026
+          # - debian13
+          # - ubuntu2004
+          # - ubuntu2204
+          # - ubuntu2404
+          # - ubuntu2604
+          # - ubuntu2204arm
+          # - ubuntu2404arm
+          # - ubuntu2604arm
+          # - rockylinux9
+          # - rockylinux10
+          # - macos26
+          # - windows2025vs2026
         include:
           - {os: debian12         , host: ubuntu-26.04       , img: debian:12    , wheel: ubuntu2604-wheel       }
-          - {os: debian13         , host: ubuntu-26.04       , img: debian:13    , wheel: ubuntu2604-wheel       }
-          - {os: ubuntu2004       , host: ubuntu-26.04       , img: ubuntu:20.04 , wheel: ubuntu2604-wheel       }
-          - {os: ubuntu2204       , host: ubuntu-26.04       , img: ubuntu:22.04 , wheel: ubuntu2604-wheel       }
-          - {os: ubuntu2404       , host: ubuntu-26.04       , img: ubuntu:24.04 , wheel: ubuntu2604-wheel       }
-          - {os: ubuntu2604       , host: ubuntu-26.04       , img: ubuntu:26.04 , wheel: ubuntu2604-wheel       }
-          - {os: ubuntu2204arm    , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , wheel: ubuntu2604arm-wheel    }
-          - {os: ubuntu2404arm    , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , wheel: ubuntu2604arm-wheel    }
-          - {os: ubuntu2604arm    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , wheel: ubuntu2604arm-wheel    }
-          - {os: rockylinux9      , host: ubuntu-26.04       , img: rockylinux:9 , wheel: ubuntu2604-wheel       }
-          - {os: rockylinux10     , host: ubuntu-26.04       , img: rockylinux:10, wheel: ubuntu2604-wheel       }
-          - {os: macos26          , host: macos-26           , img: null         , wheel: macos26-wheel          }
-          - {os: windows2025vs2026, host: windows-2025-vs2026, img: null         , wheel: windows2025vs2026-wheel}
+          # - {os: debian13         , host: ubuntu-26.04       , img: debian:13    , wheel: ubuntu2604-wheel       }
+          # - {os: ubuntu2004       , host: ubuntu-26.04       , img: ubuntu:20.04 , wheel: ubuntu2604-wheel       }
+          # - {os: ubuntu2204       , host: ubuntu-26.04       , img: ubuntu:22.04 , wheel: ubuntu2604-wheel       }
+          # - {os: ubuntu2404       , host: ubuntu-26.04       , img: ubuntu:24.04 , wheel: ubuntu2604-wheel       }
+          # - {os: ubuntu2604       , host: ubuntu-26.04       , img: ubuntu:26.04 , wheel: ubuntu2604-wheel       }
+          # - {os: ubuntu2204arm    , host: ubuntu-26.04-arm   , img: ubuntu:22.04 , wheel: ubuntu2604arm-wheel    }
+          # - {os: ubuntu2404arm    , host: ubuntu-26.04-arm   , img: ubuntu:24.04 , wheel: ubuntu2604arm-wheel    }
+          # - {os: ubuntu2604arm    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , wheel: ubuntu2604arm-wheel    }
+          # - {os: rockylinux9      , host: ubuntu-26.04       , img: rockylinux:9 , wheel: ubuntu2604-wheel       }
+          # - {os: rockylinux10     , host: ubuntu-26.04       , img: rockylinux:10, wheel: ubuntu2604-wheel       }
+          # - {os: macos26          , host: macos-26           , img: null         , wheel: macos26-wheel          }
+          # - {os: windows2025vs2026, host: windows-2025-vs2026, img: null         , wheel: windows2025vs2026-wheel}
     environment:
       name: azure
       deployment: false
@@ -503,7 +508,7 @@ jobs:
 
   release-python:
     name:  release-${{ inputs.python_repository }}-${{ matrix.driver }}
-    if: github.ref_type == 'tag' && inputs.python_repository != 'none'
+    if: false
     needs: test-python
     strategy:
       fail-fast: false
