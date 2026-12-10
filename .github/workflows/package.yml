@@ -129,8 +129,7 @@ jobs:
         with:
           arch: x64
 
-      - name: Install CMake # The CMake that comes with most of the khiopsdev-* images is too old.
-        uses: lukka/get-cmake@v3.30.3
+      - uses: lukka/get-cmake@v3.30.3 # The CMake that comes with most of the khiopsdev-* images is too old.
 
       - name: Generate build system
         run: cmake --preset $CMAKE_PRESET
@@ -209,8 +208,7 @@ jobs:
             ;;
           esac
 
-      - name: Create Python virtual environment
-        if: runner.os == 'Windows'
+      - if: runner.os == 'Windows'
         uses: ./.github/actions/create-python-venv
         with:
           venv-path: ${{ env.PYTHON_VENV_PATH }}
@@ -219,8 +217,7 @@ jobs:
         if: runner.os == 'Windows'
         run: uv pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
 
-      - name: Add impi DLL to PATH
-        if: runner.os == 'Windows'
+      - if: runner.os == 'Windows'
         uses: ./.github/actions/add-impi-dll-to-windows-path
         with:
           search-dir: ${{ env.PYTHON_VENV_PATH }}
@@ -342,7 +339,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive  # Needed to get the vcpkg submodule of each driver.
+          submodules: recursive
 
       - name: Setup development environment
         if: runner.os == 'Windows'
@@ -422,20 +419,17 @@ jobs:
           name: ${{ matrix.pkgformat == 'sdist' && format('driver-{0}-sdist', matrix.driver) || format('driver-{0}-{1}', matrix.driver, matrix.wheel) }}
           path: pkg
 
-      - name: Fix GITHUB_PATH
-        if: startsWith(matrix.os, 'rockylinux')
+      - if: startsWith(matrix.os, 'rockylinux')
         uses: ./.github/actions/fix-github-path
 
-      - name: Create Python virtual environment
-        uses: ./.github/actions/create-python-venv
+      - uses: ./.github/actions/create-python-venv
         with:
           venv-path: ${{ env.PYTHON_VENV_PATH }}
 
       - name: Install Khiops Core from its Python package
         run: uv pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
 
-      - name: Add impi DLL to PATH
-        if: runner.os == 'Windows'
+      - if: runner.os == 'Windows'
         uses: ./.github/actions/add-impi-dll-to-windows-path
         with:
           search-dir: ${{ env.PYTHON_VENV_PATH }}
