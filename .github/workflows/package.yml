@@ -101,6 +101,10 @@ jobs:
       CPACK_PRESET: ${{ matrix.driver }}-rel-${{ matrix.pkgformat }}
       VCPKG_ROOT: "" # Fix needed to use CMake for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable. We have our own vcpkg, one for each driver.
     steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
       - uses: ./.github/actions/export-linux-os-identification
 
       - name: Install tools
@@ -117,11 +121,6 @@ jobs:
               dnf install -y --enablerepo=crb ninja-build
             ;;
           esac
-
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-          fetch-depth: 0
 
       - name: Setup development environment
         if: runner.os == 'Windows'
@@ -177,8 +176,6 @@ jobs:
       packages: read
       id-token: write
     steps:
-      - uses: ./.github/actions/export-linux-os-identification
-
       - name: Fetch GitHub actions and LearningTest data&tool
         uses: actions/checkout@v7
         with:
@@ -188,6 +185,8 @@ jobs:
             LearningTestTool
           sparse-checkout-cone-mode: false
 
+      - uses: ./.github/actions/export-linux-os-identification
+      
       - name: Install Khiops Core
         if: runner.os == 'Linux'
         run: |
