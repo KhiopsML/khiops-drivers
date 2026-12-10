@@ -97,18 +97,7 @@ jobs:
           - {pkg: rockylinux10-rpm     , host: ubuntu-26.04       , img: rockylinux:10, build-img: ghcr.io/khiopsml/khiops/khiopsdev-rocky10:latest        , pkgformat: rpm}
           - {pkg: windows2025vs2026-zip, host: windows-2025-vs2026, img: null         , build-img: null                                                    , pkgformat: zip}
     steps:
-      - &export-linux-os-identification
-        name: Export OS identification
-        if: runner.os == 'Linux'
-        run: |
-          source /etc/os-release
-          {
-            echo "ID=$ID"
-            case "$ID" in
-              debian|ubuntu) echo "VERSION_CODENAME=$VERSION_CODENAME";;
-              rocky) echo "PLATFORM_ID=$PLATFORM_ID";;
-            esac
-          } >> "$GITHUB_ENV"
+      - uses: ./.github/actions/export-linux-os-identification
 
       - name: Install tools
         if: runner.os == 'Linux'
@@ -196,7 +185,7 @@ jobs:
       packages: read
       id-token: write
     steps:
-      - *export-linux-os-identification
+      - uses: ./.github/actions/export-linux-os-identification
 
       - name: Fetch GitHub actions and LearningTest data&tool
         uses: actions/checkout@v7
@@ -458,7 +447,7 @@ jobs:
         with:
           search-dir: ${{ env.PYTHON_VENV_PATH }}
 
-      - *export-linux-os-identification
+      - uses: ./.github/actions/export-linux-os-identification
 
       - name: Install tools
         if: matrix.pkgformat == 'sdist' && runner.os == 'Linux'

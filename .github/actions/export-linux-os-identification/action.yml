@@ -1,0 +1,17 @@
+name: Export Linux OS identification
+description: Export some variables found in /etc/os-release
+runs:
+  using: composite
+  steps:
+    - name: Export OS identification
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        source /etc/os-release
+        {
+          echo "ID=$ID"
+          case "$ID" in
+            debian|ubuntu) echo "VERSION_CODENAME=$VERSION_CODENAME";;
+            rocky) echo "PLATFORM_ID=$PLATFORM_ID";;
+          esac
+        } >> "$GITHUB_ENV"
