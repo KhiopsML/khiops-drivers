@@ -87,11 +87,13 @@
 
 - Updated all GitHub actions which had a newer version available.
 
-- Updated the Python version used in jobs of the `package.yml` workflow to `3.15`, automatically using the latest patch release.
+- Use *uv* to install Python.
 
   > Python is used in the `test-python` job to create a virtual environment and to install Khiops Core and Khiops drivers.
 
   > Python is used on Windows in the `test-cpack` job to create a virtual environment and to install Khiops Core.
+
+- Updated the Python version used in jobs of the `package.yml` workflow to `3.15.2`, automatically using the latest patch release.
 
 ### vcpkg
 
