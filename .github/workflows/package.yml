@@ -120,7 +120,6 @@ jobs:
               apt-get install -y --no-install-recommends build-essential coreutils ninja-build zip pkg-config unzip tar debhelper git ca-certificates curl
             ;;
             rocky)
-              dnf upgrade -y
               dnf install -y gcc-c++ rpm-build git perl zip unzip tar
               dnf install -y --enablerepo=crb ninja-build
             ;;
