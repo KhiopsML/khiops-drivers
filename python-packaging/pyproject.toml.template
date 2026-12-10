@@ -36,9 +36,15 @@ cmake.define."VCPKG_MANIFEST_DIR" = "vcpkg/khiops_driver_@@@DRIVER@@@"
 cmake.define."DRIVER" = "@@@DRIVER@@@"
 wheel.packages = [] # Don't look for a Python package: there is none.
 wheel.py-api = "py3" # No Python code in this package, so compatible with any Python version.
+
 [[tool.scikit-build.overrides]]
 if.platform-system = ".*" # Always true.
 cmake.toolchain-file = "vcpkg/khiops_driver_@@@DRIVER@@@/vcpkg/scripts/buildsystems/vcpkg.cmake" # The toolchain file can only be set in an override.
+
+[[tool.scikit-build.overrides]]
+if.platform-system = "^win32"
+inherit.cmake.define = "append"
+cmake.define."VCPKG_INSTALL_OPTIONS" = "--x-buildtrees-root=C:/vcpkgbtr" # Shorten paths on Windows.
 
 [[tool.dynamic-metadata]]
 provider = "dynamic_metadata.regex"
