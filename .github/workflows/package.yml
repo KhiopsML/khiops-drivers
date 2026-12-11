@@ -396,7 +396,10 @@ jobs:
           - ubuntu2604arm
           - rockylinux9
           - rockylinux10
+          - macos15
+          - macos15intel
           - macos26
+          - macos26intel
           - windows2025vs2026
         include:
           - {os: debian12         , host: ubuntu-26.04       , img: debian:12    , wheel: ubuntu2604-wheel       }
@@ -432,7 +435,7 @@ jobs:
             test/khiops_driver_${{ matrix.driver }}_tests/LearningTest
             LearningTestTool
           sparse-checkout-cone-mode: false
-          
+
       - if: startsWith(matrix.os, 'rockylinux')
         uses: ./.github/actions/fix-github-path
 
