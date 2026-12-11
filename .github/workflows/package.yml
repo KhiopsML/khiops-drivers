@@ -101,11 +101,16 @@ jobs:
       CPACK_PRESET: ${{ matrix.driver }}-rel-${{ matrix.pkgformat }}
       VCPKG_ROOT: "" # Fix needed to use CMake for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable. We have our own vcpkg, one for each driver.
     steps:
-      - uses: actions/checkout@v7
+      # Submodules not supported with fallback Git REST API, need to install Git first, but to run the Git installation command, we need the Linux OS identification action.
+      - name: Fetch GitHub actions
+        if: runner.os == 'Linux'
+        uses: actions/checkout@v7
         with:
-          submodules: recursive
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: false
 
       - uses: ./.github/actions/export-linux-os-identification
+        if: runner.os == 'Linux'
 
       - name: Install tools
         if: runner.os == 'Linux'
@@ -121,6 +126,10 @@ jobs:
               dnf install -y --enablerepo=crb ninja-build
             ;;
           esac
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Setup development environment
         if: runner.os == 'Windows'
@@ -186,6 +195,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - uses: ./.github/actions/export-linux-os-identification
+        if: runner.os == 'Linux'
       
       - name: Install Khiops Core
         if: runner.os == 'Linux'
@@ -434,6 +444,7 @@ jobs:
           search-dir: ${{ env.PYTHON_VENV_PATH }}
 
       - uses: ./.github/actions/export-linux-os-identification
+        if: runner.os == 'Linux'
 
       - name: Install tools
         if: matrix.pkgformat == 'sdist' && runner.os == 'Linux'
