@@ -43,16 +43,6 @@ jobs:
   check-version:
     runs-on: ubuntu-26.04
     steps:
-      - &install-git-on-linux
-        if: runner.os == 'Linux'
-        name: Install Git # See documentation about using Git in Linux containers.
-        run: |
-          source /etc/os-release
-          case "$ID" in
-            debian|ubuntu) export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y git;;
-            rocky) dnf install -y git;;
-          esac
-
       - name: Fetch version file
         uses: actions/checkout@v7
         with:
@@ -110,7 +100,15 @@ jobs:
       CMAKE_PRESET: ${{ matrix.driver }}-rel
       CPACK_PRESET: ${{ matrix.driver }}-rel-${{ matrix.pkgformat }}
     steps:
-      - *install-git-on-linux
+      - &install-git-on-linux
+        if: runner.os == 'Linux'
+        name: Install Git # See documentation about using Git in Linux containers.
+        run: |
+          source /etc/os-release
+          case "$ID" in
+            debian|ubuntu) export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y git;;
+            rocky) dnf install -y git;;
+          esac
 
       - uses: actions/checkout@v7
         with:
