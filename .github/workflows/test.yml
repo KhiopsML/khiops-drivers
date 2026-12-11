@@ -1,5 +1,5 @@
 ---
-# Routine workflow executed when one pushes to the main branch or creates a PR on that branch.
+# Routine workflow executed when one pushes to a branch or creates a PR.
 # Can also be executed manually.
 # This workflow checks that all drivers compile, then runs the GoogleTest test suites.
 #
