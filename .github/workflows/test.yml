@@ -87,8 +87,8 @@ jobs:
       contents: read
       id-token: write # Authenticate to cloud storage services.
     steps:
-      - name: Install Git # See documentation about using Git in Linux containers.
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        name: Install Git # See documentation about using Git in Linux containers.
         run: |
           source /etc/os-release
           case "$ID" in
@@ -100,8 +100,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install tools
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        name: Install tools
         run: |
           source /etc/os-release
           case "$ID" in
@@ -120,8 +120,8 @@ jobs:
           driver: ${{ matrix.driver }}
           os: ${{ matrix.os }}
 
-      - name: Build in debug config # Only for tests with sanitizers that we run on Linux.
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        name: Build in debug config # Only for tests with sanitizers that we run on Linux.
         env:
           DRIVER: ${{ matrix.driver }}
         run:
@@ -133,8 +133,7 @@ jobs:
         run:
           cmake --preset "$DRIVER-rel-testing"; cmake --build --preset "$DRIVER-rel-testing"
 
-      - name: Authenticate to cloud storage service
-        uses: ./.github/actions/authenticate-to-cloud-storage-service
+      - uses: ./.github/actions/authenticate-to-cloud-storage-service
         with:
           driver: ${{ matrix.driver }}
           azure_client_id: ${{ matrix.driver == 'azure' && github.ref_type != 'tag' && secrets.AZURE_CLIENT_ID || '' }}
@@ -150,14 +149,14 @@ jobs:
           driver: ${{ matrix.driver }}
           level: trace
 
-      - name: Test in debug config with blob storage
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        name: Test in debug config with blob storage
         env:
           DRIVER: ${{ matrix.driver }}
         run: ctest --preset "$DRIVER-dbg-testing-blob" --parallel --output-junit test_results_dbg_blob.xml
 
-      - name: Test in debug config with file storage
-        if: runner.os == 'Linux' && matrix.driver == 'azure'
+      - if: runner.os == 'Linux' && matrix.driver == 'azure'
+        name: Test in debug config with file storage
         env:
           DRIVER: ${{ matrix.driver }}
         run: ctest --preset "$DRIVER-dbg-testing-file" --parallel --output-junit test_results_dbg_file.xml
@@ -167,8 +166,8 @@ jobs:
           DRIVER: ${{ matrix.driver }}
         run: ctest --preset "$DRIVER-rel-testing-blob" --parallel --output-junit test_results_rel_blob.xml
 
-      - name: Test in release config with file storage
-        if: matrix.driver == 'azure'
+      - if: matrix.driver == 'azure'
+        name: Test in release config with file storage
         env:
           DRIVER: ${{ matrix.driver }}
         run: ctest --preset "$DRIVER-rel-testing-file" --parallel --output-junit test_results_rel_file.xml
