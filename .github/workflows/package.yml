@@ -43,8 +43,9 @@ jobs:
   check-version:
     runs-on: ubuntu-26.04
     steps:
-      - name: Install Git # See documentation about using Git in Linux containers.
+      - &install-git-on-linux
         if: runner.os == 'Linux'
+        name: Install Git # See documentation about using Git in Linux containers.
         run: |
           source /etc/os-release
           case "$ID" in
@@ -108,43 +109,33 @@ jobs:
     env:
       CMAKE_PRESET: ${{ matrix.driver }}-rel
       CPACK_PRESET: ${{ matrix.driver }}-rel-${{ matrix.pkgformat }}
-      VCPKG_ROOT: "" # Fix needed to use CMake for Windows where action ilammy/msvc-dev-cmd@v1 exports this variable. We have our own vcpkg, one for each driver.
     steps:
-      # Submodules not supported with fallback Git REST API, need to install Git first, but to run the Git installation command, we need the Linux OS identification action.
-      - name: Fetch GitHub actions
-        if: runner.os == 'Linux'
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/actions
-          sparse-checkout-cone-mode: false
-
-      - uses: ./.github/actions/export-linux-os-identification
-        if: runner.os == 'Linux'
-
-      - name: Install tools
-        if: runner.os == 'Linux'
-        run: |
-          case "$ID" in
-            debian|ubuntu)
-              export DEBIAN_FRONTEND=noninteractive
-              apt-get update
-              apt-get install -y --no-install-recommends build-essential coreutils ninja-build zip pkg-config unzip tar debhelper git ca-certificates curl
-            ;;
-            rocky)
-              dnf install -y gcc-c++ rpm-build git perl zip unzip tar
-              dnf install -y --enablerepo=crb ninja-build
-            ;;
-          esac
+      - *install-git-on-linux
 
       - uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - name: Setup development environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/export-linux-os-identification
+
+      - if: runner.os == 'Linux'
+        name: Install tools
+        run: |
+          case "$ID" in
+            debian|ubuntu)
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends build-essential coreutils ninja-build zip pkg-config unzip tar debhelper ca-certificates curl
+            ;;
+            rocky)
+              dnf install -y gcc-c++ rpm-build perl zip unzip tar
+              dnf install -y --enablerepo=crb ninja-build
+            ;;
+          esac
+
+      - if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-build-environment-on-windows
 
       - uses: lukka/get-cmake@v3.30.3 # The CMake that comes with most of the khiopsdev-* images is too old.
 
@@ -157,15 +148,15 @@ jobs:
       - name: Create package
         run: cpack --preset $CPACK_PRESET
 
-      - name: Rename deb package
-        if: matrix.pkgformat == 'deb'
+      - if: matrix.pkgformat == 'deb'
+        name: Rename deb package
         run: |
           cd build/$CMAKE_PRESET/packages
           PKG="$(find -name '*.deb' -printf '%f' -quit)"
           mv -v "$PKG" "${PKG%_*}-${VERSION_CODENAME}.${PKG##*_}"
 
-      - name: Rename rpm package
-        if: matrix.pkgformat == 'rpm'
+      - if: matrix.pkgformat == 'rpm'
+        name: Rename rpm package
         run: |
           cd build/$CMAKE_PRESET/packages
           PKG="$(find -name '*.rpm' -printf '%f' -quit)"
@@ -194,6 +185,8 @@ jobs:
       packages: read
       id-token: write
     steps:
+      - *install-git-on-linux
+
       - name: Fetch GitHub actions and LearningTest data&tool
         uses: actions/checkout@v7
         with:
@@ -203,11 +196,11 @@ jobs:
             LearningTestTool
           sparse-checkout-cone-mode: false
 
-      - uses: ./.github/actions/export-linux-os-identification
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/export-linux-os-identification
       
-      - name: Install Khiops Core
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        name: Install Khiops Core
         run: |
           case "$ID" in
             debian|ubuntu)
@@ -231,8 +224,8 @@ jobs:
         with:
           venv-path: ${{ env.PYTHON_VENV_PATH }}
 
-      - name: Install Khiops Core from its Python package
-        if: runner.os == 'Windows'
+      - if: runner.os == 'Windows'
+        name: Install Khiops Core from its Python package
         run: uv pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple "khiops-core==$KHIOPS_CORE_VERSION"
 
       - if: runner.os == 'Windows'
@@ -246,16 +239,16 @@ jobs:
           name: driver-${{ matrix.driver }}-${{ matrix.pkg }}
           path: artifacts
 
-      - name: Install package
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        name: Install package
         run: |
           case "$ID" in
             debian|ubuntu) dpkg -i "$(find artifacts -name 'khiops-driver-*.deb' -print -quit)" || apt-get -f install -y;;
             rocky) dnf install -y "$(find artifacts -name 'khiops-driver-*.rpm' -print -quit)";;
           esac
 
-      - name: Extract zip package and install driver
-        if: runner.os == 'Windows'
+      - if: runner.os == 'Windows'
+        name: Extract zip package and install driver
         run: |
           ZIPFILE="$(find artifacts -iname '*.zip' -print -quit)"
           [ -n "$ZIPFILE" ] || { echo "Driver zip not found." >&2; exit 1; }
@@ -359,11 +352,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup development environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+      - if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-build-environment-on-windows
 
       - *generate-pyproject-toml
 
@@ -422,7 +412,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Fetch GitHub actions
+      - *install-git-on-linux
+    
+      - name: Fetch GitHub actions and LearningTest data&tool
         uses: actions/checkout@v7
         with:
           sparse-checkout: |
@@ -452,34 +444,30 @@ jobs:
         with:
           search-dir: ${{ env.PYTHON_VENV_PATH }}
 
-      - uses: ./.github/actions/export-linux-os-identification
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/export-linux-os-identification
 
-      - name: Install tools
-        if: matrix.pkgformat == 'sdist' && runner.os == 'Linux'
+      - if: matrix.pkgformat == 'sdist' && runner.os == 'Linux'
+        name: Install tools
         run: |
           case "$ID" in
-            debian|ubuntu) export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -y unzip git pkg-config curl zip build-essential;;
-            rocky) dnf upgrade -y && dnf install -y gcc-c++ rpm-build git perl zip unzip tar;;
+            debian|ubuntu) export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -y unzip pkg-config curl zip build-essential;;
+            rocky) dnf upgrade -y && dnf install -y gcc-c++ rpm-build perl zip unzip tar;;
           esac
 
-      - name: Setup development environment
-        if: matrix.pkgformat == 'sdist' && runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+      - if: matrix.pkgformat == 'sdist' && runner.os == 'Windows'
+        uses: ./.github/actions/setup-build-environment-on-windows
 
-      - name: Shorten paths
-        if: matrix.pkgformat == 'sdist' && runner.os == 'Windows'
-        run: |
-          echo "UV_CACHE_DIR=C:\uv" >> "$GITHUB_ENV"
+      - if: matrix.pkgformat == 'sdist' && runner.os == 'Windows'
+        name: Shorten paths
+        run: echo "UV_CACHE_DIR=C:\uv" >> "$GITHUB_ENV"
 
-      - name: Install package containing driver
-        if: matrix.pkgformat == 'sdist'
+      - if: matrix.pkgformat == 'sdist'
+        name: Install package containing driver
         run: uv pip install pkg/khiops_driver_${{ matrix.driver }}-*.tar.gz
 
-      - name: Install package containing driver
-        if: matrix.pkgformat == 'wheel'
+      - if: matrix.pkgformat == 'wheel'
+        name: Install package containing driver
         run: uv pip install --find-links=pkg --no-index khiops-driver-${{ matrix.driver }}
 
       - uses: ./.github/actions/test-driver-when-installed
@@ -523,12 +511,12 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Publish to Test.PyPI.org
-        if: inputs.python_repository == 'testpypi'
+      - if: inputs.python_repository == 'testpypi'
+        name: Publish to Test.PyPI.org
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
 
-      - name: Publish to PyPI.org
-        if: inputs.python_repository == 'pypi'
+      - if: inputs.python_repository == 'pypi'
+        name: Publish to PyPI.org
         uses: pypa/gh-action-pypi-publish@release/v1
