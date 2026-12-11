@@ -1,0 +1,14 @@
+name: Generate pyproject.toml
+description: Generate driver-specific pyproject.toml using the template
+inputs:
+  driver:
+    description: Name of the driver to package, among 'azure', 'gcs', 's3'
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Generate pyproject.toml
+      shell: bash
+      env:
+        DRIVER: ${{ inputs.driver }}
+      run: python-packaging/generate-pyproject-toml.sh "$DRIVER" < python-packaging/pyproject.toml.template > pyproject.toml

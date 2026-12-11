@@ -319,9 +319,7 @@ jobs:
         with:
           submodules: recursive
 
-      - &generate-pyproject-toml
-        name: Generate driver-specific pyproject.toml from template
-        run: python-packaging/generate-pyproject-toml.sh "${{ matrix.driver }}" < python-packaging/pyproject.toml.template > pyproject.toml
+      - uses: ./.github/actions/generate-pyproject-toml
 
       - name: Create sdist
         run: pipx run build --sdist
@@ -355,7 +353,7 @@ jobs:
       - if: runner.os == 'Windows'
         uses: ./.github/actions/setup-build-environment-on-windows
 
-      - *generate-pyproject-toml
+      - uses: ./.github/actions/generate-pyproject-toml
 
       - name: Create wheel
         uses: pypa/cibuildwheel@v4.3.5
