@@ -114,6 +114,9 @@ jobs:
         with:
           submodules: recursive
 
+      - if: startsWith(matrix.os, 'rockylinux')
+        uses: ./.github/actions/fix-github-path
+
       - if: runner.os == 'Linux'
         uses: ./.github/actions/export-linux-os-identification
 
@@ -193,6 +196,9 @@ jobs:
             test/khiops_driver_${{ matrix.driver }}_tests/LearningTest
             LearningTestTool
           sparse-checkout-cone-mode: false
+          
+      - if: startsWith(matrix.os, 'rockylinux')
+        uses: ./.github/actions/fix-github-path
 
       - if: runner.os == 'Linux'
         uses: ./.github/actions/export-linux-os-identification
@@ -426,15 +432,15 @@ jobs:
             test/khiops_driver_${{ matrix.driver }}_tests/LearningTest
             LearningTestTool
           sparse-checkout-cone-mode: false
+          
+      - if: startsWith(matrix.os, 'rockylinux')
+        uses: ./.github/actions/fix-github-path
 
       - name: Download the driver package stored as artifact
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.pkgformat == 'sdist' && format('driver-{0}-sdist', matrix.driver) || format('driver-{0}-{1}', matrix.driver, matrix.wheel) }}
           path: pkg
-
-      - if: startsWith(matrix.os, 'rockylinux')
-        uses: ./.github/actions/fix-github-path
 
       - uses: ./.github/actions/create-python-venv
         with:
