@@ -78,7 +78,10 @@ jobs:
           - {os: ubuntu2604arm    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 }
           - {os: rockylinux9      , host: ubuntu-26.04       , img: rockylinux:9 }
           - {os: rockylinux10     , host: ubuntu-26.04       , img: rockylinux:10}
+          - {os: macos15          , host: macos-15           , img: null         }
+          - {os: macos15intel     , host: macos-15-intel     , img: null         }
           - {os: macos26          , host: macos-26           , img: null         }
+          - {os: macos26intel     , host: macos-26-intel     , img: null         }
           - {os: windows2025vs2026, host: windows-2025-vs2026, img: null         }
     environment:
       name: azure
