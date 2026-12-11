@@ -10,6 +10,8 @@
 
 - Added generation of Ubuntu 26.04 Resolute Raccoon packages for AMD64 and ARM64 architectures.
 
+- Added generation of macOS Intel Python package.
+
 - Fixed support for suffixed version numbers (for example: `0.0.32-a.1`).
 
   > Previously, suffixes were allowed, but, with the exception of Python packaging, they were removed from the package version numbers.
