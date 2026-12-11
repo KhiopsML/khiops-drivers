@@ -1,0 +1,15 @@
+name: Setup build environment on Windows
+description: Make the C++ compiler available for use
+runs:
+  using: composite
+  steps:
+    - name: Setup build environment
+      if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Empty VCPKG_ROOT # VCPKG_ROOT is set by the action above but we already have our own vcpkg, one for each driver.
+      if: runner.os == 'Windows'
+      shell: bash
+      run: echo "VCPKG_ROOT=" >> "$GITHUB_ENV"

@@ -84,47 +84,37 @@ jobs:
       name: azure
       deployment: false
     permissions:
-      # These permissions are, at least, needed to authenticate to cloud services.
       contents: read
-      id-token: write
+      id-token: write # Authenticate to cloud storage services.
     steps:
+      - name: Install Git # See documentation about using Git in Linux containers.
+        if: runner.os == 'Linux'
+        run: |
+          source /etc/os-release
+          case "$ID" in
+            debian|ubuntu) export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y git;;
+            rocky) dnf install -y git;;
+          esac
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
       - name: Install tools
         if: runner.os == 'Linux'
         run: |
           source /etc/os-release
           case "$ID" in
-            debian|ubuntu)
-              export DEBIAN_FRONTEND=noninteractive
-              apt-get update
-              apt-get install -y unzip git pkg-config curl zip build-essential
-            ;;
-            rocky)
-              dnf install -y unzip git pkg-config zip gcc gcc-c++ glibc-devel perl libasan libubsan libatomic
-              echo "$(dirname "$(command -v git)")" >> "$GITHUB_PATH"
-            ;;
+            debian|ubuntu) export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y unzip pkg-config curl zip build-essential;;
+            rocky)dnf install -y unzip pkg-config zip gcc gcc-c++ glibc-devel perl libasan libubsan libatomic;;
           esac
 
-      - name: Setup build environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+      - if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-build-environment-on-windows
 
-      - name: Empty VCPKG_ROOT # VCPKG_ROOT is set by the action above but we already have our own vcpkg.
-        if: runner.os == 'Windows'
-        run: echo "VCPKG_ROOT=" >> "$GITHUB_ENV"
+      - uses: lukka/get-cmake@v3.30.3
 
-      - name: Install CMake
-        uses: lukka/get-cmake@v3.30.3
-
-      - name: Fetch sources
-        uses: actions/checkout@v7
-        with:
-          submodules: recursive  # Fetch the vcpkg submodule of each driver.
-          fetch-depth: 0
-
-      - name: Cache vcpkg cache
-        if: github.ref_type != 'tag'
+      - if: github.ref_type != 'tag'
         uses: ./.github/actions/cache-vcpkg-cache
         with:
           driver: ${{ matrix.driver }}
@@ -143,12 +133,6 @@ jobs:
         run:
           cmake --preset "$DRIVER-rel-testing"; cmake --build --preset "$DRIVER-rel-testing"
 
-      - name: Enable driver logs # Logs are displayed on test failure.
-        uses: ./.github/actions/enable-driver-logs
-        with:
-          driver: ${{ matrix.driver }}
-          level: trace
-
       - name: Authenticate to cloud storage service
         uses: ./.github/actions/authenticate-to-cloud-storage-service
         with:
@@ -161,6 +145,11 @@ jobs:
           aws_access_key_id: ${{ matrix.driver == 's3' && secrets.AWS_ACCESS_KEY_ID || '' }}
           aws_secret_access_key: ${{ matrix.driver == 's3' && secrets.AWS_SECRET_ACCESS_KEY || '' }}
 
+      - uses: ./.github/actions/enable-driver-logs # Logs are displayed on test failure.
+        with:
+          driver: ${{ matrix.driver }}
+          level: trace
+
       - name: Test in debug config with blob storage
         if: runner.os == 'Linux'
         env:
@@ -168,7 +157,7 @@ jobs:
         run: ctest --preset "$DRIVER-dbg-testing-blob" --parallel --output-junit test_results_dbg_blob.xml
 
       - name: Test in debug config with file storage
-        if: matrix.driver == 'azure' && runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.driver == 'azure'
         env:
           DRIVER: ${{ matrix.driver }}
         run: ctest --preset "$DRIVER-dbg-testing-file" --parallel --output-junit test_results_dbg_file.xml
@@ -184,8 +173,7 @@ jobs:
           DRIVER: ${{ matrix.driver }}
         run: ctest --preset "$DRIVER-rel-testing-file" --parallel --output-junit test_results_rel_file.xml
 
-      - name: Upload test results
-        if: always()
+      - if: always()
         uses: test-summary/action@v2
         with:
           paths: build/${{ matrix.driver }}-rel-testing/test_results*.xml
