@@ -318,6 +318,8 @@ jobs:
           submodules: recursive
 
       - uses: ./.github/actions/generate-pyproject-toml
+        with:
+          driver: ${{ matrix.driver }}
 
       - name: Create sdist
         run: pipx run build --sdist
@@ -353,6 +355,8 @@ jobs:
         uses: ./.github/actions/setup-build-environment-on-windows
 
       - uses: ./.github/actions/generate-pyproject-toml
+        with:
+          driver: ${{ matrix.driver }}
 
       - name: Create wheel
         uses: pypa/cibuildwheel@v4.3.5
