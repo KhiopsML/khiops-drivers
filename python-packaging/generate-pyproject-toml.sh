@@ -18,7 +18,7 @@ fi
 
 DRIVER="$1"
 
-while IFS='' read -r LINE; do
+while IFS='' read -r LINE || [ -n "$LINE" ]; do
     if [[ "$LINE" =~ ^(.*)@@@(.+)@@@(.*)$ ]]; then
         echo "${BASH_REMATCH[1]}${!BASH_REMATCH[2]}${BASH_REMATCH[3]}"
     else
