@@ -87,9 +87,12 @@ regex = '''(?x)
 '''
 
 [tool.cibuildwheel]
-build = "cp311-*"
+build = "cp315-*"
 skip = "*musllinux*"
 archs = "auto64"
 
 [tool.cibuildwheel.linux]
 before-all = ["apt-get install -y zip perl || dnf install -y zip perl"]
+
+[tool.cibuildwheel.macos]
+environment."MACOSX_DEPLOYMENT_TARGET" = "15.0" # The drivers support macOS 15 and newer.

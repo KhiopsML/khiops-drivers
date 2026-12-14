@@ -36,9 +36,14 @@ message(STATUS "Raw version: ${RAW_VERSION}")
 string(REPLACE "-" "~" TILDESUFFIX_VERSION "${RAW_VERSION}")
 message(STATUS "Tilde-suffix version: ${TILDESUFFIX_VERSION}")
 
+# The drivers support macOS 15 and newer.
+if(APPLE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0")
+endif()
+
 # On Windows, explicitly ask for static dependency linking. On Linux and macOS, this is the default.
 # Do that before calling the 'project' command, which uses this variable to initialize the vcpkg toolchain.
-if("${CMAKE_HOST_SYSTEM_NAME}" STREQUAL "Windows")
+if(WIN32)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static")
 endif()
 message(STATUS "VCPKG target triplet: ${VCPKG_TARGET_TRIPLET}")
