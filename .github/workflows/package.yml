@@ -413,8 +413,8 @@ jobs:
           - {os: ubuntu2604arm    , host: ubuntu-26.04-arm   , img: ubuntu:26.04 , wheel: ubuntu2604arm-wheel    }
           - {os: rockylinux9      , host: ubuntu-26.04       , img: rockylinux:9 , wheel: ubuntu2604-wheel       }
           - {os: rockylinux10     , host: ubuntu-26.04       , img: rockylinux:10, wheel: ubuntu2604-wheel       }
-          - {os: macos15          , host: macos-15           , img: null         , wheel: macos15-wheel          }
-          - {os: macos15intel     , host: macos-15-intel     , img: null         , wheel: macos15intel-wheel     }
+          - {os: macos15          , host: macos-15           , img: null         , wheel: macos26-wheel          }
+          - {os: macos15intel     , host: macos-15-intel     , img: null         , wheel: macos26intel-wheel     }
           - {os: macos26          , host: macos-26           , img: null         , wheel: macos26-wheel          }
           - {os: macos26intel     , host: macos-26-intel     , img: null         , wheel: macos26intel-wheel     }
           - {os: windows2025vs2026, host: windows-2025-vs2026, img: null         , wheel: windows2025vs2026-wheel}
