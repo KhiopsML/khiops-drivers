@@ -19,15 +19,16 @@ Some functions exposed by the driver libraries mimics functions of C's standard 
 | Read/write access to remote files | ✔            |            |           |
 | Log to file or standard streams   | ✔            | ✔          | ✔         |
 
-In addition, the Azure driver supports the Azurite storage emulator, which is limited to blob storage.
-
 ## Repository layout
 
-- `azure/`: Azure driver sources, tests, scripts, and its dedicated `vcpkg` checkout
-- `gcs/`: GCS driver sources, tests, scripts, and its dedicated `vcpkg` checkout
-- `s3/`: S3 driver sources, tests, scripts, and its dedicated `vcpkg` checkout
-- `src/`: code that is common to all drivers
-- `test/`: tests that all drivers must pass
+- `/.github/`: CI scripts.
+- `/doc/`: technical documentation on specific topics.
+- `/khiops_data/`: test data used by the GoogleTest test suites. They contain the Adult dataset as does Khiops's own test data, but some files are split as "multifiles". These data are in this repo for the sole purpose of re-uploading them to cloud storage services if needed.
+- `/LearningTestTool/`: the LearningTest Tool as used by Khiops's own tests.
+- `/python-packaging/`: scripts and configuration files to allow packaging the drivers as separate Python packages.
+- `/src/`: source code of the drivers.
+- `/test/`: source code of the tests.
+- `/vcpkg/`: the vcpkg Git submodules of each driver.
 
 ## Installing the drivers
 
@@ -48,17 +49,13 @@ You will have to authenticate before using Khiops and its drivers, otherwise err
 
 #### Authenticating to Microsoft Azure cloud storage services
 
-The table below shows the supported methods of authentication.
+The supported methods of authentication are:
 
-| Authentication method         | Azurite storage emulator | Azure cloud storage |
-| ----------------------------- | :----------------------: | :-----------------: |
-| Connection string             | ✔                        | ✔                   |
-| Environment credentials *     |                          | ✔                   |
-| Workload identity credentials |                          | ✔                   |
-| Managed identity credentials  |                          | ✔                   |
-| Azure CLI credentials         |                          | ✔                   |
-
-_* Client ID + client secret or certificate environment variables_
+- connection string
+- environment credentials (client ID + client secret or certificate environment variables)
+- workload identity credentials
+- managed identity credentials
+- Azure CLI credentials
 
 The documentation of the Azure CLI is [here](https://learn.microsoft.com/en-us/cli/azure/?view=azure-cli-latest).
 Its most basic authentication usage is a simple shell command: `az login`.
@@ -81,6 +78,8 @@ In order to access the data stored on a S3 bucket, in most cases a valid authent
 
 A typical file-based configuration is composed by the pair of `config` and `credentials` files located in the _$HOME/.aws_ folder.
 
+> **Note:** On Windows, you may need to declare the `HOME` environment variable (to the same value as `USERPROFILE` or any directory where you put the config and credential files).
+
 `config`
 
     [default]
@@ -93,7 +92,7 @@ A typical file-based configuration is composed by the pair of `config` and `cred
     aws_access_key_id = AKIAIOSFODNN7EXAMPLE
     aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 
-Alternatively you can use pass the configuration options and credentials via environment variables:
+Alternatively you can use pass the configuration options and credentials via environment variables (this way you do not need the `HOME` environment variable declared):
 
     export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
     export AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
@@ -127,18 +126,16 @@ export AZURE_DRIVER_LOGLEVEL=warning
 
 This section explains advanced usage such as building, packaging or working on the drivers.
 
-Minimal C++ versions needed to compile each driver:
-
-| Driver       | Minimal C++ version |
-| ------------ | ------------------- |
-| Azure driver | C++14               |
-| GCS driver   | C++14               |
-| S3 driver    | C++11               |
+Minimal C++ version needed to compile each driver: C++ 14.
 
 Testing library: GoogleTest.
 
 CMake is used to generate the build systems for each driver.
+
 CMake presets are available, using Ninja as the default generator.
+
+> **Multiconfiguration generators are not supported.**
+
 Each driver must have its own build system because they have different vcpkg toolchains.
 The reason for this is that they depend on different versions of vcpkg.
 Thus, this repository contains three Git submodules, each referencing a different revision of vcpkg.
@@ -149,40 +146,42 @@ Building the drivers in debug mode on GNU/Linux enables sanitizers. This may be 
 
 The repository exposes a single top-level `CMakeLists.txt` and a single top-level `CMakePresets.json`.
 
-The `azure-ninja-*`, `gcs-ninja-*`, and `s3-ninja-*` presets configure one driver at a time. This keeps the three dedicated `vcpkg` versions isolated for day-to-day development.
-
-The `all-ninja-rel` preset enables the unified build and packaging flow for the three drivers.
+The presets configure one driver at a time. This keeps the three dedicated `vcpkg` versions isolated.
 
 Available configure presets:
-- `azure-ninja-dbg`
-- `azure-ninja-rel`
-- `gcs-ninja-dbg`
-- `gcs-ninja-rel`
-- `s3-ninja-dbg`
-- `s3-ninja-rel`
-- `all-ninja-rel`
+
+- `azure-dbg`
+- `azure-dbg-testing`
+- `azure-rel`
+- `azure-rel-testing`
+- `gcs-dbg`
+- `gcs-dbg-testing`
+- `gcs-rel`
+- `gcs-rel-testing`
+- `s3-dbg`
+- `s3-dbg-testing`
+- `s3-rel`
+- `s3-rel-testing`
 
 See the section [Working on the drivers](#working-on-the-drivers) for detailed instructions on how to build and test the drivers.
 
 ### Packaging the drivers
 
-The root CMake project supports three build modes:
-
-- developer builds with a single driver selected via `KHIOPS_DRIVER`
-- pip packaging through `scikit-build-core`
-- unified DEB and RPM packaging through `KHIOPS_PACKAGE_ALL=ON`
+All package formats use CPack, with the exception of Python packaging.
+Python packaging still uses CMake to configure and build the drivers but CMake is not called directly; instead, the Python package build system *scikit-build-core* calls CMake.
 
 ### Working on the drivers
 
 #### Convenience shell aliases
 
-On GNU/Linux, you can run `source ./dev_aliases.sh` to load handy aliases into your current shell session.
-The file [dev_aliases.sh](./dev_aliases.sh) contains aliases to:
+On GNU/Linux (and probably macOS), you can run `source ./dev.sh` to load handy aliases into your current shell session.
+
+This is merely to save some typing but could safely been removed if not used.
+
+The file [dev.sh](./dev.sh) contains aliases to:
 - generate the build system with CMake
 - build the drivers with CMake
 - execute tests with CTest.
-
-It will save you from typing CMake/CTest command-line arguments.
 
 #### Building and testing the drivers
 
@@ -195,45 +194,30 @@ The presets will ease your work a lot by setting:
 - the driver-specific URL prefix of the URLs used in tests;
 - _and more..._
 
-The `all-ninja-rel` preset is only intended for packaging purposes so you would normally not use it unless you are working on the packaging of the drivers.
-If you are working on the packaging of the drivers, this is the only preset you should use.
-
 This is an example workflow for the Azure driver:
 1. Generate the build system with tests enabled (so that building will compile the tests too, not just the driver):
    ~~~ bash
-   cmake --preset azure-ninja-dbg -DBUILD_TESTS=ON
+   cmake --preset azure-dbg-testing
    ~~~
-2. Build the driver and the (previously enabled) tests, with parallelization enabled:
+2. Build the driver and the (previously enabled) tests, with parallelization enabled (note that the `-j` option is unnecessary with Ninja which enabled parallelization by default):
    ~~~ bash
-   cmake --build --preset azure-ninja-dbg -j
+   cmake --build --preset azure-dbg-testing -j
    ~~~
 3. Launch the tests, stopping on first failure, using the test blob storage service.
    ~~~ bash
-   ctest --preset azure-ninja-dbg-blob --stop-on-failure
+   ctest --preset azure-dbg-testing-blob --stop-on-failure
    ~~~
 
 And now, the same with the help of the aliases:
 1. Generate the build system with tests enabled (so that building will compile the tests too, not just the driver):
    ~~~ bash
-   gen-azure-dbg
+   cmg-azure-dbg
    ~~~
 2. Build the driver and the (previously enabled) tests, with parallelization enabled:
    ~~~ bash
-   build-azure-dbg
+   cmb-azure-dbg
    ~~~
 3. Launch the tests, stopping on first failure, using the test blob storage service.
    ~~~ bash
-   test-azure-blob-dbg
+   cmt-azure-dbg-blob
    ~~~
-
-#### Using the Azure driver with the Azurite storage emulator
-
-If you wish to run the tests of the Azure driver using the local Azurite storage emulator, which does support blob storage but not file share storage, you will have to define the following environment variables:
-~~~ bash
-AZURE_EMULATED_STORAGE=true
-AZURE_STORAGE_CONNECTION_STRING='DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://localhost:10000/devstoreaccount1;'
-STORAGE_DRIVER_TEST_URL_PREFIX=http://localhost:10000/devstoreaccount1/data-test-khiops-driver-azure
-~~~
-You may have to adapt the BlobEndpoint part of the `AZURE_STORAGE_CONNECTION_STRING` environment variable and also the `STORAGE_DRIVER_TEST_URL_PREFIX` environment variable if you configured Azurite with different values than its default configuration.
-
-Instead of the `azure-ninja-dbg-blob` and `azure-ninja-rel-blob` presets (not mentioning the file storage service presets because this kind of storage is not supported by the emulator), you can use `azure-ninja-dbg` and `azure-ninja-rel` because you will not need the predefined `STORAGE_DRIVER_TEST_URL_PREFIX` that points to the real Azure cloud storage.
