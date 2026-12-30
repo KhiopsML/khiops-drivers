@@ -3,6 +3,31 @@ find_package(azure-identity-cpp CONFIG REQUIRED)
 find_package(azure-storage-blobs-cpp CONFIG REQUIRED)
 find_package(azure-storage-files-shares-cpp CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+
+# nanoarrow 0.9 exports flatccrt as a bare linker name. On Unix, vcpkg's
+# Debug flatcc library has a _d suffix, so the exported name cannot resolve.
+# Replace that dependency with an imported target using vcpkg's actual paths.
+if(UNIX AND TARGET nanoarrow::nanoarrow_ipc_static)
+    get_target_property(NANOARROW_IPC_LINK_LIBRARIES nanoarrow::nanoarrow_ipc_static INTERFACE_LINK_LIBRARIES)
+    list(REMOVE_ITEM NANOARROW_IPC_LINK_LIBRARIES "$<LINK_ONLY:flatccrt>")
+    set_property(TARGET nanoarrow::nanoarrow_ipc_static PROPERTY INTERFACE_LINK_LIBRARIES "${NANOARROW_IPC_LINK_LIBRARIES}")
+
+    find_library(FLATCCRT_DEBUG_LIBRARY NAMES flatccrt_d
+        PATHS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug/lib"
+        NO_DEFAULT_PATH REQUIRED)
+    find_library(FLATCCRT_RELEASE_LIBRARY NAMES flatccrt
+        PATHS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib"
+        NO_DEFAULT_PATH REQUIRED)
+    add_library(khiops_flatccrt STATIC IMPORTED)
+    set_target_properties(khiops_flatccrt PROPERTIES
+        IMPORTED_CONFIGURATIONS "DEBUG;RELEASE;RELWITHDEBINFO;MINSIZEREL"
+        IMPORTED_LOCATION "${FLATCCRT_RELEASE_LIBRARY}"
+        IMPORTED_LOCATION_DEBUG "${FLATCCRT_DEBUG_LIBRARY}"
+        IMPORTED_LOCATION_RELEASE "${FLATCCRT_RELEASE_LIBRARY}"
+        IMPORTED_LOCATION_RELWITHDEBINFO "${FLATCCRT_RELEASE_LIBRARY}"
+        IMPORTED_LOCATION_MINSIZEREL "${FLATCCRT_RELEASE_LIBRARY}")
+endif()
+
 add_library(khiops_driver_azure_objlib OBJECT
     auth.hpp
     blobpathresolve.cpp
@@ -22,6 +47,9 @@ add_library(khiops_driver_azure_objlib OBJECT
     util.hpp
 )
 target_link_libraries(khiops_driver_azure_objlib PUBLIC Azure::azure-core Azure::azure-identity Azure::azure-storage-blobs Azure::azure-storage-files-shares spdlog::spdlog khiops_driver_common)
+if(TARGET khiops_flatccrt)
+    target_link_libraries(khiops_driver_azure_objlib PUBLIC khiops_flatccrt)
+endif()
 set_target_properties(khiops_driver_azure_objlib PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(khiops_driver_azure SHARED)

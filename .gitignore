@@ -47,3 +47,11 @@ test/LearningTest/TestKhiops/Standard/Iris/comparisonResults.log
 
 # pyproject.toml generated from template
 /pyproject.toml
+
+# VSCode IDE
+.idea/
+
+# vcpkg directories
+azure/vcpkg
+gcs/vcpkg
+s3/vcpkg
