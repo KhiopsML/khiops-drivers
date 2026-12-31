@@ -136,6 +136,45 @@ Aws::S3::Model::HeadObjectOutcome HeadObject(const Aws::String &bucket,
   return client->HeadObject(MakeHeadObjectRequest(bucket, object));
 }
 
+template <typename Error>
+void LogS3Error(const Aws::String &operation, const Aws::String &bucket,
+                const Aws::String &object_or_prefix, const Error &error) {
+  GetLogger()->error(
+      "S3 {} failed (bucket: {}, object/prefix: {}): error type: {}, "
+      "exception: {}, message: {}, HTTP status: {}",
+      operation, bucket, object_or_prefix,
+      static_cast<int>(error.GetErrorType()), error.GetExceptionName(),
+      error.GetMessage(), static_cast<int>(error.GetResponseCode()));
+
+  const auto status = error.GetResponseCode();
+  if ((operation == "HeadObject" ||
+       operation.compare(0, 12, "HeadObject, ") == 0) &&
+      error.GetExceptionName().empty() &&
+      (error.GetMessage().empty() || error.GetMessage() == "No response body.") &&
+      (status == Aws::Http::HttpResponseCode::BAD_REQUEST ||
+       status == Aws::Http::HttpResponseCode::FORBIDDEN)) {
+    // HEAD has no error body; a ranged GET can expose the service error.
+    const auto diagnostic = GetObject(bucket, object_or_prefix, "", "bytes=0-0");
+    if (!diagnostic.IsSuccess()) {
+      LogS3Error("GetObject (diagnostic after HeadObject)", bucket,
+                 object_or_prefix, diagnostic.GetError());
+    } else {
+      GetLogger()->error(
+          "S3 HeadObject diagnostic (bucket: {}, object/prefix: {}): "
+          "ranged GetObject succeeded; the original HeadObject failure remains",
+          bucket, object_or_prefix);
+    }
+  }
+}
+
+void LogS3StreamError(const Aws::String &operation, const Aws::String &bucket,
+                      const Aws::String &object, const Aws::IOStream &stream) {
+  GetLogger()->error(
+      "S3 {} stream read failed (bucket: {}, object: {}, bad: {}, fail: {}, "
+      "eof: {})",
+      operation, bucket, object, stream.bad(), stream.fail(), stream.eof());
+}
+
 template <typename H>
 HandleIt<H> FindHandle(HandleContainer<H> &container, void *handle) {
   return std::find_if(container.begin(), container.end(), [handle](const H &h) {
@@ -205,19 +244,24 @@ int DownloadFileRangeToVector(long long *size, const Aws::String &bucket,
                               const Aws::String &object_name,
                               Aws::Vector<unsigned char> &contentVector,
                               std::int64_t start_range, std::int64_t end_range,
-                              const Aws::String &etag) {
+                              const Aws::String &etag,
+                              const Aws::String &operation = "GetObject") {
   // Note: AWS byte ranges are inclusive
   auto request = MakeGetObjectRequest(bucket, object_name, etag,
                                       MakeByteRange(start_range, end_range));
   auto outcome = client->GetObject(request);
   if (!outcome.IsSuccess()) {
-    GetLogger()->error(outcome.GetError().GetMessage());
+    LogS3Error(operation, bucket, object_name, outcome.GetError());
     return -1;
   };
 
   Aws::IOStream &objectStream = outcome.GetResult().GetBody();
   std::string objectData((std::istreambuf_iterator<char>(objectStream)),
                          std::istreambuf_iterator<char>());
+  if (objectStream.bad()) {
+    LogS3StreamError(operation, bucket, object_name, objectStream);
+    return -1;
+  }
 
   // Convert string to vector<char>
   contentVector.assign(objectData.begin(), objectData.end());
@@ -234,7 +278,7 @@ int DownloadFileRangeToBuffer(long long *size, const Aws::String &bucket,
                                       MakeByteRange(start_range, end_range));
   auto outcome = client->GetObject(request);
   if (!outcome.IsSuccess()) {
-    GetLogger()->error(outcome.GetError().GetMessage());
+    LogS3Error("GetObject", bucket, object_name, outcome.GetError());
     return -1;
   };
 
@@ -245,7 +289,8 @@ int DownloadFileRangeToBuffer(long long *size, const Aws::String &bucket,
   stream.read(reinterpret_cast<char *>(buffer), end_range - start_range + 1);
 
   if (stream.bad()) {
-    GetLogger()->error("Failed to read stream content");
+    LogS3StreamError("GetObject, Failed to read stream content", bucket,
+                     object_name, stream);
     return -1;
   }
 
@@ -266,14 +311,14 @@ int CheckEtagOnly(const MultiPartFile &mf, size_t idx) {
 
   auto outcome = client->HeadObject(req);
   if (!outcome.IsSuccess()) {
-    const auto &err = outcome.GetError();
-
-    if (err.GetErrorType() == Aws::S3::S3Errors::INTERNAL_FAILURE) {
-      GetLogger()->error("The file has been updated while reading it.");
+    if (outcome.GetError().GetErrorType() ==
+        Aws::S3::S3Errors::INTERNAL_FAILURE) {
+      LogS3Error("HeadObject, The file has been updated while reading it.",
+                 mf.bucketname_, mf.filenames_[idx], outcome.GetError());
       return -1;
     }
-
-    GetLogger()->error(err.GetMessage().c_str());
+    LogS3Error("HeadObject", mf.bucketname_, mf.filenames_[idx],
+               outcome.GetError());
     return -1;
   }
 
@@ -486,15 +531,15 @@ bool BlobDirectoryExists(const Aws::String &bucket, const Aws::String &object) {
 
   if (head_object_outcome.GetError().GetErrorType() !=
       Aws::S3::S3Errors::RESOURCE_NOT_FOUND) {
-    GetLogger()->error("Failed retrieving directory info in dirExists: {}",
-                       head_object_outcome.GetError().GetMessage());
+    LogS3Error("HeadObject, Failed retrieving directory info in dirExists",
+               bucket, object, head_object_outcome.GetError());
     return false;
   }
 
   auto list_outcome = ListObjects(bucket, object);
   if (!list_outcome.IsSuccess()) {
-    GetLogger()->error("Failed listing directory info in dirExists: {}",
-                       list_outcome.GetError().GetMessage());
+    LogS3Error("ListObjectsV2, Failed listing directory info in dirExists",
+               bucket, object, list_outcome.GetError());
     return false;
   }
 
@@ -509,9 +554,7 @@ bool CreateBlobDirectory(const Aws::String &bucket, const Aws::String &object) {
 
   const auto outcome = client->PutObject(request);
   if (!outcome.IsSuccess()) {
-    const auto &err = outcome.GetError();
-    GetLogger()->error("PutObject: {} {}", err.GetExceptionName(),
-                       err.GetMessage());
+    LogS3Error("PutObject", bucket, object, outcome.GetError());
   }
 
   return outcome.IsSuccess();
@@ -531,8 +574,8 @@ bool DeleteBlobDirectory(const Aws::String &bucket, const Aws::String &object) {
 
     const auto outcome = client->ListObjectsV2(request);
     if (!outcome.IsSuccess()) {
-      GetLogger()->error("Failed listing directory contents for rmdir: {}",
-                         outcome.GetError().GetMessage());
+      LogS3Error("ListObjectsV2, Failed listing directory contents for rmdir",
+                 bucket, object, outcome.GetError());
       return false;
     }
 
@@ -546,9 +589,8 @@ bool DeleteBlobDirectory(const Aws::String &bucket, const Aws::String &object) {
       const auto delete_outcome = client->DeleteObject(delete_request);
       if (!delete_outcome.IsSuccess()) {
         is_success = false;
-        const auto &err = delete_outcome.GetError();
-        GetLogger()->error("DeleteObject: {} {}", err.GetExceptionName(),
-                           err.GetMessage());
+        LogS3Error("DeleteObject", bucket, object_to_delete.GetKey(),
+                   delete_outcome.GetError());
       }
     }
 
@@ -562,7 +604,8 @@ bool DeleteBlobDirectory(const Aws::String &bucket, const Aws::String &object) {
 // To get a limited list of objects to filter per request, the request includes
 // a well defined prefix contained in the pattern
 int FilterList(ObjectsVec *result, const Aws::String &bucket,
-               const Aws::String &pattern, size_t pattern_1st_sp_char_pos) {
+               const Aws::String &pattern, size_t pattern_1st_sp_char_pos,
+               const Aws::String &operation = "ListObjectsV2") {
   GetLogger()->trace("FilterList(): bucket={}, pattern={}, pattern_1st_sp_char_pos={}", bucket, pattern, pattern_1st_sp_char_pos);
   ObjectsVec res;
 
@@ -579,7 +622,7 @@ int FilterList(ObjectsVec *result, const Aws::String &bucket,
         client->ListObjectsV2(request);
 
     if (!outcome.IsSuccess()) {
-      GetLogger()->error(outcome.GetError().GetMessage());
+      LogS3Error(operation, bucket, pattern, outcome.GetError());
       return -1;
     };
 
@@ -793,7 +836,7 @@ int driver_connect() {
 int driver_disconnect() {
   if (client) {
     // tie up loose ends
-    Aws::Vector<Aws::S3::Model::AbortMultipartUploadOutcome> failures;
+    bool failures = false;
     for (auto h_it = active_writer_handles.begin();
          h_it != active_writer_handles.end();) {
       auto &writer = **h_it;
@@ -805,19 +848,15 @@ int driver_disconnect() {
         // delete the handle
         h_it = active_writer_handles.erase(h_it);
       } else {
-        failures.push_back(std::move(outcome));
+        failures = true;
+        LogS3Error("AbortMultipartUpload, Errors occured during disconnection",
+                   writer.writer_.GetBucket(),
+                   writer.writer_.GetKey(), outcome.GetError());
         h_it++;
       }
     }
 
-    if (!failures.empty()) {
-      Aws::OStringStream os;
-      os << "Errors occured during disconnection:\n";
-      for (const auto &outcome : failures) {
-        os << outcome.GetError().GetMessage() << '\n';
-      }
-      GetLogger()->error(os.str());
-
+    if (failures) {
       return kOtherFailure;
     }
   }
@@ -869,8 +908,9 @@ int driver_fileExists(const char *sFilePathName) {
       return kFalse;
     }
     if (!head_object_outcome.IsSuccess()) {
-      GetLogger()->error("Failed retrieving file info in fileExists: {}",
-                         head_object_outcome.GetError().GetMessage());
+      LogS3Error("HeadObject, Failed retrieving file info in fileExists",
+                 names.bucket_, names.object_,
+                 head_object_outcome.GetError());
       return kFalse;
     }
 
@@ -880,8 +920,8 @@ int driver_fileExists(const char *sFilePathName) {
   // get a filtered list of the bucket files that match the pattern
   ObjectsVec filteredList;
   if (FilterList(&filteredList, names.bucket_, names.object_,
-                 pattern_1st_sp_char_pos)) {
-    GetLogger()->error("Error while filtering object list");
+                 pattern_1st_sp_char_pos,
+                 "ListObjectsV2, Error while filtering object list")) {
     return kFalse;
   }
 
@@ -915,7 +955,7 @@ int GetOneFileSize(long long *size, const Aws::String &bucket,
                    const Aws::String &object) {
   const auto head_object_outcome = HeadObject(bucket, object);
   if (!head_object_outcome.IsSuccess()) {
-    GetLogger()->error(head_object_outcome.GetError().GetMessage());
+    LogS3Error("HeadObject", bucket, object, head_object_outcome.GetError());
     return -1;
   };
   *size = head_object_outcome.GetResult().GetContentLength();
@@ -932,7 +972,7 @@ int ReadHeader(Aws::String *header, const Aws::String &bucket,
                                       MakeByteRange(0, max_length));
   auto outcome = client->GetObject(request);
   if (!outcome.IsSuccess()) {
-    GetLogger()->error(outcome.GetError().GetMessage());
+    LogS3Error("GetObject", bucket, obj.GetKey(), outcome.GetError());
     return -1;
   };
   auto result = outcome.GetResultWithOwnership();
@@ -940,7 +980,8 @@ int ReadHeader(Aws::String *header, const Aws::String &bucket,
   Aws::String line;
   std::getline(read_stream, line);
   if (read_stream.bad()) {
-    GetLogger()->error("header read failed");
+    LogS3StreamError("GetObject, header read failed", bucket, obj.GetKey(),
+                     read_stream);
     return -1;
   }
   if (!read_stream.eof()) {
@@ -1144,7 +1185,8 @@ int MakeReaderPtr(ReaderPtr *result, Aws::String bucketname,
   if (!IsMultifile(objectname, pattern_1st_sp_char_pos)) {
     auto head_outcome = HeadObject(bucketname, objectname);
     if (!head_outcome.IsSuccess()) {
-      GetLogger()->error(head_outcome.GetError().GetMessage());
+      LogS3Error("HeadObject", bucketname, objectname,
+                 head_outcome.GetError());
       return -1;
     };
 
@@ -1247,12 +1289,15 @@ int MakeReaderPtr(ReaderPtr *result, Aws::String bucketname,
   return 0;
 }
 
-int MakeWriterPtr(WriterPtr *result, Aws::String bucket, Aws::String object) {
+int MakeWriterPtr(
+    WriterPtr *result, Aws::String bucket, Aws::String object,
+    const Aws::String &operation = "CreateMultipartUpload") {
   Aws::S3::Model::CreateMultipartUploadRequest request;
-  request.SetBucket(std::move(bucket));
-  request.SetKey(std::move(object));
+  request.SetBucket(bucket);
+  request.SetKey(object);
   auto outcome = client->CreateMultipartUpload(request);
   if (!outcome.IsSuccess()) {
+    LogS3Error(operation, bucket, object, outcome.GetError());
     return -1;
   };
   *result =
@@ -1299,13 +1344,15 @@ void UpdateUploadMetadata(Writer &writer, const Result &result) {
   writer.part_tracker_++;
 }
 
-int UploadPart(Writer &writer) {
+int UploadPart(Writer &writer, const Aws::String &operation = "UploadPart") {
   auto &buffer = writer.buffer_;
   Aws::Utils::Stream::PreallocatedStreamBuf pre_buf(buffer.data(),
                                                     buffer.size());
   const auto request = MakeUploadPartRequest(writer, pre_buf);
   auto outcome = client->UploadPart(request);
   if (!((outcome)).IsSuccess()) {
+    LogS3Error(operation, writer.writer_.GetBucket(),
+               writer.writer_.GetKey(), outcome.GetError());
     return -1;
   };
 
@@ -1314,10 +1361,13 @@ int UploadPart(Writer &writer) {
   return 0;
 }
 
-int UploadPartCopy(Writer &writer, const Aws::String &byte_range) {
+int UploadPartCopy(Writer &writer, const Aws::String &byte_range,
+                   const Aws::String &operation = "UploadPartCopy") {
   auto outcome =
       client->UploadPartCopy(MakeUploadPartCopyRequest(writer, byte_range));
   if (!((outcome)).IsSuccess()) {
+    LogS3Error(operation, writer.writer_.GetBucket(),
+               writer.writer_.GetKey(), outcome.GetError());
     return -1;
   };
   UpdateUploadMetadata(writer, outcome.GetResult().GetCopyPartResult());
@@ -1358,7 +1408,8 @@ int InitiateAppend(Writer &writer, size_t source_bytes_to_copy) {
     auto head_outcome = HeadObject(multipartupload_data.GetBucket(),
                                    multipartupload_data.GetKey());
     if (!((head_outcome)).IsSuccess()) {
-      GetLogger()->error(head_outcome.GetError().GetMessage());
+      LogS3Error("HeadObject", multipartupload_data.GetBucket(),
+                 multipartupload_data.GetKey(), head_outcome.GetError());
       return -1;
     };
 
@@ -1423,8 +1474,8 @@ void *driver_fopen(const char *filename, char mode) {
     if (IsMultifile(names.object_, pattern_1st_sp_char_pos)) {
       ObjectsVec file_list;
       if (FilterList(&file_list, names.bucket_, names.object_,
-                     pattern_1st_sp_char_pos)) {
-        GetLogger()->error("Error while looking for existing file");
+                     pattern_1st_sp_char_pos,
+                     "ListObjectsV2, Error while looking for existing file")) {
         return (nullptr);
       }
 
@@ -1455,7 +1506,8 @@ void *driver_fopen(const char *filename, char mode) {
         return writerPtr;
       } else {
         // genuine error
-        GetLogger()->error("Error while opening append stream");
+        LogS3Error("HeadObject, Error while opening append stream",
+                   names.bucket_, target, error);
         return nullptr;
       }
     }
@@ -1517,8 +1569,7 @@ int driver_fclose(void *stream) {
     // end multipart upload
     // first, flush the pending data
     auto &writer = **writer_h_it;
-    if (UploadPart(writer)) {
-      GetLogger()->error("Error during upload");
+    if (UploadPart(writer, "UploadPart, Error during upload")) {
       return (kFailure);
     }
 
@@ -1531,7 +1582,10 @@ int driver_fclose(void *stream) {
     // to be able to delete the parts, the writer handle must remain in
     // the list of active handles.
     if (!((complete_outcome)).IsSuccess()) {
-      GetLogger()->error("Error completing upload while closing stream");
+      LogS3Error(
+          "CompleteMultipartUpload, Error completing upload while closing stream",
+          writer.writer_.GetBucket(), writer.writer_.GetKey(),
+          complete_outcome.GetError());
       return (kFailure);
     }
 
@@ -1801,8 +1855,9 @@ int driver_remove(const char *filename) {
     size_t first_globchar_pos;
     IsMultifile(names.object_ + "*" + suffix, first_globchar_pos);
     ObjectsVec file_list;
-    if (FilterList(&file_list, names.bucket_, names.object_ + "*" + suffix, first_globchar_pos)) {
-      GetLogger()->error("Failed to list glob-matching objects.");
+    if (FilterList(&file_list, names.bucket_, names.object_ + "*" + suffix,
+                   first_globchar_pos,
+                   "ListObjectsV2, Failed to list glob-matching objects.")) {
       return kOtherFailure;
     };
     Aws::S3::Model::DeleteObjectRequest request;
@@ -1813,9 +1868,8 @@ int driver_remove(const char *filename) {
       Aws::S3::Model::DeleteObjectOutcome outcome = client->DeleteObject(request);
       if (!outcome.IsSuccess()) {
         is_success = false;
-        auto err = outcome.GetError();
-        GetLogger()->error("DeleteObject: {} {}", err.GetExceptionName(),
-                          err.GetMessage());
+        LogS3Error("DeleteObject", names.bucket_, object_to_delete.GetKey(),
+                   outcome.GetError());
       }
     }
     return is_success;
@@ -1833,9 +1887,8 @@ int driver_remove(const char *filename) {
     Aws::S3::Model::DeleteObjectOutcome outcome = client->DeleteObject(request);
 
     if (!outcome.IsSuccess()) {
-      auto err = outcome.GetError();
-      GetLogger()->error("DeleteObject: {} {}", err.GetExceptionName(),
-                        err.GetMessage());
+      LogS3Error("DeleteObject", names.bucket_, names.object_,
+                 outcome.GetError());
     }
 
     return outcome.IsSuccess();
@@ -1959,14 +2012,22 @@ int driver_copyToLocal(const char *sSourceFilePathName,
                                MakeByteRange(start, end));
       auto get_outcome = client->GetObject(request);
       if (!((get_outcome)).IsSuccess()) {
-        GetLogger()->error("Error while downloading file content");
+        LogS3Error("GetObject, Error while downloading file content",
+                   from.bucketname_, from.filenames_[part],
+                   get_outcome.GetError());
         return (false);
       }
 
       // get ownership of the result and its underlying stream
       const Aws::S3::Model::GetObjectResult result{
           get_outcome.GetResultWithOwnership()};
-      to_file << result.GetBody().rdbuf();
+      auto &response_stream = result.GetBody();
+      to_file << response_stream.rdbuf();
+      if (response_stream.bad()) {
+        LogS3StreamError("GetObject", from.bucketname_,
+                         from.filenames_[part], response_stream);
+        return false;
+      }
 
       start += result.GetContentLength(); // a bit of security for now: could
                                           // the downloading be incomplete?
@@ -2048,8 +2109,8 @@ int driver_copyFromLocal(const char *sSourceFilePathName,
   auto put_object_outcome = client->PutObject(object_request);
 
   if (!put_object_outcome.IsSuccess()) {
-    GetLogger()->error("Error during file upload: {}",
-                       put_object_outcome.GetError().GetMessage());
+    LogS3Error("PutObject, Error during file upload", names.bucket_, names.object_,
+               put_object_outcome.GetError());
     return kOtherFailure;
   }
 
@@ -2149,7 +2210,8 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
 
     auto head_outcome = HeadObject(s.bucket_, s.object_);
     if (!((head_outcome)).IsSuccess()) {
-      GetLogger()->error("Error getting source metadata");
+      LogS3Error("HeadObject, Error getting source metadata", s.bucket_, s.object_,
+                 head_outcome.GetError());
       return (kOtherFailure);
     }
 
@@ -2187,7 +2249,9 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
 
     auto put_outcome = client->PutObject(req);
     if (!put_outcome.IsSuccess()) {
-      GetLogger()->error("Error creating empty object");
+      LogS3Error("PutObject, Error creating empty object",
+                 names.bucket_, names.object_,
+                 put_outcome.GetError());
       return kOtherFailure;
     }
 
@@ -2199,8 +2263,8 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
       auto del_outcome = client->DeleteObject(del);
       if (!del_outcome.IsSuccess()) {
         delete_ok = false;
-        GetLogger()->error("driver_concat: failed to delete source {}: {}", k,
-                           del_outcome.GetError().GetMessage());
+        LogS3Error("DeleteObject, driver_concat: failed to delete source " + k,
+                   names.bucket_, k, del_outcome.GetError());
       } else {
         GetLogger()->debug("driver_concat: deleted source {}", k);
       }
@@ -2230,8 +2294,9 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
       req.WithBucket(names.bucket_).WithKey(k);
       auto del_outcome = client->DeleteObject(req);
       if (!del_outcome.IsSuccess()) {
-        GetLogger()->warn("driver_concat: failed to delete temp object {}: {}",
-                          k, del_outcome.GetError().GetMessage());
+        LogS3Error("DeleteObject, driver_concat: failed to delete temp object " +
+                       k,
+                   names.bucket_, k, del_outcome.GetError());
       } else {
         GetLogger()->debug("driver_concat: deleted temp object {}", k);
       }
@@ -2245,16 +2310,21 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
                       level, group_idx, dest_key, inputs.size());
 
     WriterPtr writerPtr;
-    if (MakeWriterPtr(&writerPtr, names.bucket_, dest_key)) {
-      GetLogger()->error("Error creating multipart upload");
+    if (MakeWriterPtr(
+            &writerPtr, names.bucket_, dest_key,
+            "CreateMultipartUpload, Error creating multipart upload")) {
       return false;
     }
     auto writer = writerPtr.get();
 
     auto abort_upload = [&]() {
-      client->AbortMultipartUpload(
+      auto outcome = client->AbortMultipartUpload(
           MakeBaseUploadRequest<Aws::S3::Model::AbortMultipartUploadRequest>(
               *writer));
+      if (!outcome.IsSuccess()) {
+        LogS3Error("AbortMultipartUpload", names.bucket_, dest_key,
+                   outcome.GetError());
+      }
     };
 
     size_t part_count = 0;
@@ -2283,15 +2353,17 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
       long long dlsize;
       if (DownloadFileRangeToVector(
               &dlsize, src.bucket, src.key, tmp, static_cast<int64_t>(start),
-              static_cast<int64_t>(start + len - 1), src.etag)) {
-
-        GetLogger()->error("concat_stage: download failed");
+              static_cast<int64_t>(start + len - 1), src.etag,
+              "GetObject, concat_stage: download failed")) {
         return false;
       }
 
       if (dlsize != len) {
         GetLogger()->error(
-            "concat_stage: short read while downloading source range");
+            "S3 GetObject, concat_stage: short read while downloading source "
+            "range (bucket: {}, object: {}, range: {}-{}, "
+            "expected: {}, received: {})",
+            src.bucket, src.key, start, start + len - 1, len, dlsize);
         return false;
       }
 
@@ -2324,8 +2396,7 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
       GetLogger()->debug("concat_stage: UploadPart (part #{}) size={}",
                          writer->part_tracker_, sz);
 
-      if (UploadPart(*writer)) {
-        GetLogger()->error("Error during UploadPart");
+      if (UploadPart(*writer, "UploadPart, Error during UploadPart")) {
         return false;
       }
 
@@ -2351,8 +2422,8 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
           "concat_stage: UploadPartCopy (part #{}) {} [{}..{}] len={}",
           writer->part_tracker_, src.key, start, start + len - 1, len);
 
-      if (UploadPartCopy(*writer, MakeByteRange(start, start + len - 1))) {
-        GetLogger()->error("Error during UploadPartCopy");
+      if (UploadPartCopy(*writer, MakeByteRange(start, start + len - 1),
+                         "UploadPartCopy, Error during UploadPartCopy")) {
         return false;
       }
 
@@ -2463,7 +2534,9 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
     auto complete = client->CompleteMultipartUpload(
         MakeCompleteMultipartUploadRequest(*writer));
     if (!complete.IsSuccess()) {
-      GetLogger()->error("Error completing concat stage");
+      LogS3Error("CompleteMultipartUpload, Error completing concat stage",
+                 names.bucket_, dest_key,
+                 complete.GetError());
       abort_upload();
       return false;
     }
@@ -2542,7 +2615,9 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
 
       auto head_outcome = HeadObject(names.bucket_, tmp_key);
       if (!head_outcome.IsSuccess()) {
-        GetLogger()->error("Error getting temp object metadata");
+        LogS3Error("HeadObject, Error getting temp object metadata",
+                   names.bucket_, tmp_key,
+                   head_outcome.GetError());
         cleanup_temps(temp_keys);
         return kOtherFailure;
       }
@@ -2571,8 +2646,8 @@ int driver_concat(const char *destfilename, const char **sourcefilenames,
     auto del_outcome = client->DeleteObject(del);
     if (!del_outcome.IsSuccess()) {
       delete_ok = false;
-      GetLogger()->error("driver_concat: failed to delete source {}: {}", k,
-                         del_outcome.GetError().GetMessage());
+      LogS3Error("DeleteObject, driver_concat: failed to delete source " + k,
+                 names.bucket_, k, del_outcome.GetError());
     } else {
       GetLogger()->debug("driver_concat: deleted source {}", k);
     }
@@ -2690,9 +2765,11 @@ int driver_composeMultifile(const char *sDestFilePathName,
 
     Aws::S3::Model::CopyObjectOutcome copy_outcome = client->CopyObject(copy_req);
     if (!copy_outcome.IsSuccess()) {
-      GetLogger()->error("Error renaming '{}' to '{}': {}",
-                         source_object.c_str(), new_object_name.c_str(),
-                         copy_outcome.GetError().GetMessage());
+      LogS3Error("CopyObject, Error renaming '" + source_object + "' to '" +
+                     new_object_name + "'",
+                 dest_bucket,
+                 source_object + " -> " + new_object_name,
+                 copy_outcome.GetError());
       failure_detected = true;
       continue;
     }
@@ -2703,9 +2780,10 @@ int driver_composeMultifile(const char *sDestFilePathName,
 
     Aws::S3::Model::DeleteObjectOutcome del_outcome = client->DeleteObject(del_req);
     if (!del_outcome.IsSuccess()) {
-      GetLogger()->error("Error deleting original file '{}': {}",
-                         source_object.c_str(),
-                         del_outcome.GetError().GetMessage());
+      LogS3Error("DeleteObject, Error deleting original file '" + source_object +
+                     "'",
+                 dest_bucket, source_object,
+                 del_outcome.GetError());
       failure_detected = true;
     }
   }
@@ -2740,13 +2818,19 @@ bool test_compareFiles(const char *local_file_path_str,
   object_request.SetKey(object_name.c_str());
   auto get_object_outcome = client->GetObject(object_request);
   if (!get_object_outcome.IsSuccess()) {
-    std::cerr << "Failure retrieving object from S3" << std::endl;
+    LogS3Error("GetObject", bucket_name, object_name,
+               get_object_outcome.GetError());
     return false;
   }
 
   // Lire le contenu de l'objet S3
   std::stringstream s3_content;
-  s3_content << get_object_outcome.GetResult().GetBody().rdbuf();
+  auto &response_stream = get_object_outcome.GetResult().GetBody();
+  s3_content << response_stream.rdbuf();
+  if (response_stream.bad()) {
+    LogS3StreamError("GetObject", bucket_name, object_name, response_stream);
+    return false;
+  }
 
   // Comparer les contenus
   auto result =

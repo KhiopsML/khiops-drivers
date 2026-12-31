@@ -131,19 +131,28 @@ TEST(S3DriverMatchingUtilityTest, DoubleStarWildCard) {
   DO_PATTERN_MATCHING_TEST;
 }
 
-TEST(S3DriverTest, GetDriverName) {
+class S3DriverTest : public ::testing::Test {
+protected:
+  void TearDown() override {
+    if (driver_isConnected()) {
+      EXPECT_EQ(driver_disconnect(), kOtherSuccess);
+    }
+  }
+};
+
+TEST_F(S3DriverTest, GetDriverName) {
   ASSERT_STREQ(driver_getDriverName(), "S3 driver");
 }
 
-TEST(S3DriverTest, GetVersion) {
+TEST_F(S3DriverTest, GetVersion) {
   ASSERT_STREQ(driver_getVersion(), DRIVER_VERSION);
 }
 
-TEST(S3DriverTest, GetScheme) { ASSERT_STREQ(driver_getScheme(), "s3"); }
+TEST_F(S3DriverTest, GetScheme) { ASSERT_STREQ(driver_getScheme(), "s3"); }
 
-TEST(S3DriverTest, IsReadOnly) { ASSERT_EQ(driver_isReadOnly(), kFalse); }
+TEST_F(S3DriverTest, IsReadOnly) { ASSERT_EQ(driver_isReadOnly(), kFalse); }
 
-TEST(S3DriverTest, Connect) {
+TEST_F(S3DriverTest, Connect) {
   // check connection state before call to connect
   ASSERT_EQ(driver_isConnected(), kFalse);
 
@@ -156,13 +165,13 @@ TEST(S3DriverTest, Connect) {
   ASSERT_EQ(driver_isConnected(), kFalse);
 }
 
-TEST(S3DriverTest, Disconnect) {
+TEST_F(S3DriverTest, Disconnect) {
   ASSERT_EQ(driver_connect(), kOtherSuccess);
   ASSERT_EQ(driver_disconnect(), kOtherSuccess);
   ASSERT_EQ(driver_isConnected(), kFalse);
 }
 
-TEST(S3DriverTest, GetFileSize) {
+TEST_F(S3DriverTest, GetFileSize) {
   ASSERT_EQ(driver_connect(), kOtherSuccess);
   ASSERT_EQ(
       driver_getFileSize(
@@ -188,7 +197,7 @@ kSuccess);
 }
 */
 
-TEST(S3DriverTest, FileExists) {
+TEST_F(S3DriverTest, FileExists) {
   ASSERT_EQ(driver_connect(), kOtherSuccess);
   ASSERT_EQ(
       driver_fileExists(
@@ -197,7 +206,7 @@ TEST(S3DriverTest, FileExists) {
   ASSERT_EQ(driver_disconnect(), kOtherSuccess);
 }
 
-TEST(S3DriverTest, DirExists) {
+TEST_F(S3DriverTest, DirExists) {
   ASSERT_EQ(driver_connect(), kOtherSuccess);
   ASSERT_EQ(
       driver_dirExists("s3://diod-data-di-jupyterhub/khiops_data/samples/Adult/"),
@@ -207,7 +216,7 @@ TEST(S3DriverTest, DirExists) {
 
 #ifndef _WIN32
 // Setting of environment variables does not work on Windows
-TEST(S3DriverTest, DriverConnectMissingCredentialsFailure) {
+TEST_F(S3DriverTest, DriverConnectMissingCredentialsFailure) {
   auto env = boost::this_process::environment();
   env["AWS_CONFIG_FILE"] = "/tmp/noconfig";
   ASSERT_EQ(driver_connect(), kOtherFailure);
@@ -241,7 +250,7 @@ kSuccess); cleanup_bad_credentials();
 */
 #endif
 
-TEST(S3DriverTest, GetSystemPreferredBufferSize) {
+TEST_F(S3DriverTest, GetSystemPreferredBufferSize) {
   ASSERT_EQ(driver_getSystemPreferredBufferSize(), 4 * 1024 * 1024);
 }
 
@@ -265,6 +274,13 @@ public:
 };
 
 template <typename T> T MakeOutcomeError() { return S3Error{}; }
+
+template <typename T>
+T MakeDetailedOutcomeError(const Aws::String &message) {
+  Aws::Client::AWSError<Aws::S3::S3Errors> error(
+      Aws::S3::S3Errors::ACCESS_DENIED, "AccessDenied", message, false);
+  return S3Error(std::move(error));
+}
 
 HeadObjectOutcome MakeHeadObjectOutcome(long long value) {
   HeadObjectResult res;
@@ -294,11 +310,15 @@ Aws::Vector<Object> MakeObjectVector(Aws::Vector<Aws::String> &&keys,
   return res;
 }
 
-GetObjectOutcome MakeGetObjectOutcome(const Aws::String &body) {
+GetObjectOutcome MakeGetObjectOutcome(const Aws::String &body,
+                                      bool fail_stream = false) {
 
   auto stream = Aws::MakeUnique<Aws::StringStream>("S3_TEST");
   *stream << body;
   stream->flush();
+  if (fail_stream) {
+    stream->setstate(std::ios_base::badbit);
+  }
 
   GetObjectResult res;
   res.ReplaceBody(stream.release()); // according to the API doc,
@@ -469,6 +489,8 @@ public:
   CALL_ONCE(MakeListObjectOutcome(std::move((content)), std::move((token))))
 
 #define GETOBJECT_CALL(body) CALL_ONCE(MakeGetObjectOutcome((body)))
+#define GETOBJECT_STREAM_FAILURE(body)                                         \
+  CALL_ONCE(MakeGetObjectOutcome((body), true))
 
 TEST_F(S3DriverTestFixture, FileExists_InvalidURIs) {
   CheckInvalidURIs(driver_fileExists, kFalse);
@@ -547,6 +569,103 @@ TEST_F(S3DriverTestFixture, GetFileSize_OneFile_Error) {
   GetFileSize_OneFile_Failure();
 }
 
+TEST_F(S3DriverTestFixture, HeadFailure_DiagnosticLogsServiceError) {
+  for (const auto status : {Aws::Http::HttpResponseCode::BAD_REQUEST,
+                            Aws::Http::HttpResponseCode::FORBIDDEN}) {
+    for (int operation = 0; operation < 4; ++operation) {
+      driver_getlasterror();
+      Aws::Client::AWSError<S3Errors> head_error(
+          S3Errors::ACCESS_DENIED, "", "No response body.", false);
+      head_error.SetResponseCode(status);
+      EXPECT_HEADOBJECT.WillOnce(Return(HeadObjectOutcome(S3Error(head_error))));
+      EXPECT_GETOBJECT.WillOnce(testing::Invoke(
+          [](const GetObjectRequest &request) -> GetObjectOutcome {
+            EXPECT_EQ(request.GetBucket(), "bucket");
+            EXPECT_EQ(request.GetKey(), "name");
+            EXPECT_EQ(request.GetRange(), "bytes=0-0");
+            EXPECT_TRUE(request.GetIfMatch().empty());
+            Aws::Client::AWSError<S3Errors> error(
+                S3Errors::INVALID_ACCESS_KEY_ID, "InvalidAccessKeyId",
+                "The AWS access key Id does not exist.", false);
+            error.SetResponseCode(Aws::Http::HttpResponseCode::FORBIDDEN);
+            return S3Error(error);
+          }));
+
+      switch (operation) {
+      case 0:
+        EXPECT_EQ(driver_getFileSize(one_file_), kFailure);
+        break;
+      case 1:
+        EXPECT_EQ(driver_fileExists(one_file_), kFalse);
+        break;
+      case 2:
+        EXPECT_EQ(driver_dirExists(one_file_), kFalse);
+        break;
+      case 3:
+        EXPECT_EQ(driver_fopen(one_file_, 'r'), nullptr);
+        break;
+      }
+
+      const char *last_error = driver_getlasterror();
+      ASSERT_NE(last_error, nullptr);
+      const std::string error = last_error;
+      EXPECT_NE(error.find("S3 HeadObject"), std::string::npos);
+      if (operation == 1) {
+        EXPECT_NE(error.find("HeadObject, Failed retrieving file info in "
+                             "fileExists failed"),
+                  std::string::npos);
+      } else if (operation == 2) {
+        EXPECT_NE(error.find("HeadObject, Failed retrieving directory info in "
+                             "dirExists failed"),
+                  std::string::npos);
+      }
+      EXPECT_NE(error.find("HTTP status: " +
+                           std::to_string(static_cast<int>(status))),
+                std::string::npos);
+      EXPECT_NE(error.find("GetObject (diagnostic after HeadObject)"),
+                std::string::npos);
+      EXPECT_NE(error.find("exception: InvalidAccessKeyId"), std::string::npos);
+      EXPECT_NE(error.find("The AWS access key Id does not exist."),
+                std::string::npos);
+    }
+  }
+}
+
+TEST_F(S3DriverTestFixture, HeadFailure_SuccessfulDiagnosticDoesNotMaskFailure) {
+  driver_getlasterror();
+  Aws::Client::AWSError<S3Errors> error(
+      S3Errors::ACCESS_DENIED, "", "No response body.", false);
+  error.SetResponseCode(Aws::Http::HttpResponseCode::FORBIDDEN);
+  EXPECT_HEADOBJECT.WillOnce(Return(HeadObjectOutcome(S3Error(error))));
+  EXPECT_GETOBJECT
+  GETOBJECT_CALL("x");
+
+  EXPECT_EQ(driver_getFileSize(one_file_), kFailure);
+  const char *last_error = driver_getlasterror();
+  ASSERT_NE(last_error, nullptr);
+  EXPECT_THAT(last_error, testing::HasSubstr("S3 HeadObject failed"));
+  EXPECT_THAT(last_error, testing::HasSubstr("ranged GetObject succeeded"));
+}
+
+TEST_F(S3DriverTestFixture, HeadFailure_NoDiagnosticForOtherErrors) {
+  EXPECT_GETOBJECT.Times(0);
+  for (const auto status : {Aws::Http::HttpResponseCode::NOT_FOUND,
+                            Aws::Http::HttpResponseCode::INTERNAL_SERVER_ERROR,
+                            Aws::Http::HttpResponseCode::REQUEST_NOT_MADE}) {
+    Aws::Client::AWSError<S3Errors> error(
+        S3Errors::UNKNOWN, "", "No response body.", false);
+    error.SetResponseCode(status);
+    EXPECT_HEADOBJECT.WillOnce(Return(HeadObjectOutcome(S3Error(error))));
+    EXPECT_EQ(driver_getFileSize(one_file_), kFailure);
+  }
+
+  Aws::Client::AWSError<S3Errors> detailed_error(
+      S3Errors::ACCESS_DENIED, "AccessDenied", "Access denied.", false);
+  detailed_error.SetResponseCode(Aws::Http::HttpResponseCode::FORBIDDEN);
+  EXPECT_HEADOBJECT.WillOnce(Return(HeadObjectOutcome(S3Error(detailed_error))));
+  EXPECT_EQ(driver_getFileSize(one_file_), kFailure);
+}
+
 TEST_F(S3DriverTestFixture, GetFileSize_OneFile_OK) {
   const long long length{8};
 
@@ -560,6 +679,27 @@ TEST_F(S3DriverTestFixture, GetFileSize_Pattern_Error) {
   EXPECT_LISTOBJECT
   LISTOBJECT_FAILURE;
   GetFileSize_Pattern_Failure();
+}
+
+TEST_F(S3DriverTestFixture, FileExists_Globbing_ListPageFailureLogsDetails) {
+  auto first_page = MakeObjectVector({"bucket/pattern0"}, {10});
+  auto list_result = MakeListObjectOutcome(std::move(first_page), "next-page");
+  EXPECT_LISTOBJECT
+      .WillOnce(Return(ListObjectsV2Outcome(std::move(list_result))))
+      .WillOnce(Return(MakeDetailedOutcomeError<ListObjectsV2Outcome>(
+          "simulated list page failure")));
+
+  ASSERT_EQ(driver_fileExists(pattern_), kFalse);
+  const std::string error = driver_getlasterror();
+  EXPECT_NE(error.find("S3 ListObjectsV2, Error while filtering object list "
+                       "failed"),
+            std::string::npos);
+  EXPECT_NE(error.find("bucket: bucket"), std::string::npos);
+  EXPECT_NE(error.find("object/prefix: pattern*"), std::string::npos);
+  EXPECT_NE(error.find("error type: 15"), std::string::npos);
+  EXPECT_NE(error.find("exception: AccessDenied"), std::string::npos);
+  EXPECT_NE(error.find("message: simulated list page failure"),
+            std::string::npos);
 }
 
 TEST_F(S3DriverTestFixture, GetFileSize_Pattern_NoMatch) {
@@ -611,6 +751,27 @@ TEST_F(S3DriverTestFixture, GetFileSize_Pattern_MultiMatch_SameHeader_OK) {
   GETOBJECT_CALL(body_1);
 
   GetFileSize_Pattern_OK(expected_size);
+}
+
+TEST_F(S3DriverTestFixture,
+       GetFileSize_Pattern_MultiMatch_StreamFailureLogsDetails) {
+  const Aws::String key_0 = MakeKeyFromPatternStub("0");
+  const Aws::String key_1 = MakeKeyFromPatternStub("1");
+  auto content = MakeObjectVector({key_0, key_1}, {10, 10});
+  Aws::String token;
+  SIMPLE_LIST_CALL;
+
+  EXPECT_GETOBJECT
+  GETOBJECT_STREAM_FAILURE("unreadable");
+
+  GetFileSize_Pattern_Failure();
+  const std::string error = driver_getlasterror();
+  EXPECT_NE(error.find("S3 GetObject, header read failed stream read failed"),
+            std::string::npos);
+  EXPECT_NE(error.find("bucket: bucket"), std::string::npos);
+  EXPECT_NE(error.find("object: s3://bucket/pattern0"), std::string::npos);
+  EXPECT_NE(error.find("bad: true"), std::string::npos);
+  EXPECT_EQ(error.find("unreadable"), std::string::npos);
 }
 
 TEST_F(S3DriverTestFixture,

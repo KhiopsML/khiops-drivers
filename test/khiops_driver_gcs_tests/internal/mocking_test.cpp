@@ -326,6 +326,23 @@ TEST_F(GCSDriverTestFixture, GetFileSize) {
             static_cast<long long>(expected_size));
 }
 
+TEST_F(GCSDriverTestFixture, GetFileSize_ListIterationFailureLogsDetails) {
+  auto first_page = MakeLOR("mock_bucket", {"first"}, {10});
+  first_page.next_page_token = "next-page";
+  EXPECT_CALL(*mock_client, ListObjects)
+      .WillOnce(Return<LOReturnType>(std::move(first_page)))
+      .WillOnce(Return<LOReturnType>(
+          gc::Status(gc::StatusCode::kInvalidArgument,
+                     "simulated list failure")));
+
+  ASSERT_EQ(driver_getFileSize("gs://mock_bucket/prefix*"), -1);
+  const std::string error = driver_getlasterror();
+  EXPECT_NE(error.find("GCS ListObjects failed"), std::string::npos);
+  EXPECT_NE(error.find("bucket: mock_bucket"), std::string::npos);
+  EXPECT_NE(error.find("object/prefix: prefix*"), std::string::npos);
+  EXPECT_NE(error.find("message: simulated list failure"), std::string::npos);
+}
+
 // tests for multifile cases
 TEST_F(GCSDriverTestFixture, GetFileSizeMultifile) {
 
@@ -701,6 +718,15 @@ TEST_F(GCSDriverTestFixture,
   PrepareListObjects(file0_file1_response);
   EXPECT_CALL(*mock_client, ReadObject).WillOnce(READ_MOCK_LAMBDA_FAILURE);
   OpenFailure();
+  const std::string error = driver_getlasterror();
+  EXPECT_NE(error.find(
+                "GCS ReadObject, Failed to read header; stream reported bad "
+                "status. failed"),
+            std::string::npos);
+  EXPECT_NE(error.find("bucket: mock_bucket"), std::string::npos);
+  EXPECT_NE(error.find("object/prefix: mock_file_0"), std::string::npos);
+  EXPECT_NE(error.find("message: Invalid Argument"), std::string::npos);
+  EXPECT_EQ(error.find("mock_header"), std::string::npos);
 }
 
 TEST_F(GCSDriverTestFixture,
@@ -962,6 +988,25 @@ TEST_F(GCSDriverTestFixture, Read_BadArgs) {
       reinterpret_cast<Handle *>(test_addWriterHandle());
 
   ASSERT_EQ(driver_fread(dummy_buff, 1, 1, dummy_writer_handle), -1);
+}
+
+TEST_F(GCSDriverTestFixture, Read_UpdatedFileLogsContextAndStatus) {
+  void *reader = test_addReaderHandle(
+      "mock_bucket", "mock_file", 0, 0, {"mock_file"}, {1}, 1);
+  EXPECT_CALL(*mock_client, ReadObject)
+      .WillOnce(Return(gc::Status(gc::StatusCode::kFailedPrecondition,
+                                 "Generation mismatch")));
+
+  char buffer{};
+  EXPECT_EQ(driver_fread(&buffer, 1, 1, reader), -1);
+  const char *error = driver_getlasterror();
+  ASSERT_NE(error, nullptr);
+  EXPECT_THAT(error, testing::HasSubstr(
+                         "The file has been updated while reading it"));
+  EXPECT_THAT(error, testing::HasSubstr("bucket: mock_bucket"));
+  EXPECT_THAT(error, testing::HasSubstr("object/prefix: mock_file"));
+  EXPECT_THAT(error, testing::HasSubstr("code: 9"));
+  EXPECT_THAT(error, testing::HasSubstr("message: Generation mismatch"));
 }
 
 TEST_F(GCSDriverTestFixture, Read_OneFile) {
@@ -1426,6 +1471,11 @@ TEST_F(GCSDriverTestFixture, OpenWriteMode_FailClientWriteObject) {
 
   ASSERT_EQ(OpenWriteOnly(), nullptr);
   CheckHandlesEmpty();
+
+  const std::string error = driver_getlasterror();
+  EXPECT_NE(error.find("GCS WriteObject, Failed to get object writer. failed"),
+            std::string::npos);
+  EXPECT_NE(error.find("message: Mock failure"), std::string::npos);
 }
 
 TEST_F(GCSDriverTestFixture, Write_BadArgs) {
@@ -1496,6 +1546,9 @@ TEST_F(GCSDriverTestFixture, Write_FailOnWrite) {
       driver_fwrite(dummy_buffer.data(), 1, dummy_buffer.size(), stream_write),
       -1);
   ASSERT_EQ(initial_state, RecordDriverState());
+
+  const std::string error = driver_getlasterror();
+  EXPECT_NE(error.find("message: Failing, just because."), std::string::npos);
 }
 
 TEST_F(GCSDriverTestFixture, Write_NoUpload_OK) {
@@ -1597,6 +1650,22 @@ TEST_F(GCSDriverTestFixture, Remove_SingleFile) {
   ASSERT_EQ(driver_remove("gs://mock_bucket/file1.txt"), kOtherSuccess);
 }
 
+TEST_F(GCSDriverTestFixture, Remove_ListFailureLogsContextAndStatus) {
+  EXPECT_CALL(*mock_client, ListObjects)
+      .WillOnce(Return<LOReturnType>(
+          gc::Status(gc::StatusCode::kPermissionDenied, "List denied")));
+  EXPECT_CALL(*mock_client, DeleteObject).Times(0);
+
+  EXPECT_EQ(driver_remove("gs://mock_bucket/file1.txt"), kOtherFailure);
+  const char *error = driver_getlasterror();
+  ASSERT_NE(error, nullptr);
+  EXPECT_THAT(error, testing::HasSubstr(
+                         "ListObjects, Error listing objects to delete"));
+  EXPECT_THAT(error, testing::HasSubstr("bucket: mock_bucket"));
+  EXPECT_THAT(error, testing::HasSubstr("object/prefix: file1.txt"));
+  EXPECT_THAT(error, testing::HasSubstr("message: List denied"));
+}
+
 TEST_F(GCSDriverTestFixture, Remove_MultipleFilesByGlob) {
   EXPECT_CALL(*mock_client, ListObjects)
       .WillOnce(Return<LOReturnType>(
@@ -1674,6 +1743,11 @@ TEST_F(GCSDriverTestFixture, Concat_ComposeFailure) {
 
   ASSERT_EQ(driver_concat("gs://mock_bucket/output.txt", sources, 2),
             kOtherFailure);
+  const char *error = driver_getlasterror();
+  ASSERT_NE(error, nullptr);
+  EXPECT_THAT(error, testing::HasSubstr(
+                         "ComposeObject, Error during composition to "));
+  EXPECT_THAT(error, testing::HasSubstr("message: Compose failed"));
 }
 
 TEST_F(GCSDriverTestFixture, Concat_DeleteFailureAfterCompose) {
@@ -1697,6 +1771,11 @@ TEST_F(GCSDriverTestFixture, Concat_DeleteFailureAfterCompose) {
 
   ASSERT_EQ(driver_concat("gs://mock_bucket/output.txt", sources, 2),
             kOtherFailure);
+  const char *error = driver_getlasterror();
+  ASSERT_NE(error, nullptr);
+  EXPECT_THAT(error, testing::HasSubstr(
+                         "DeleteObject, Error deleting source file 'file2.txt'"));
+  EXPECT_THAT(error, testing::HasSubstr("message: Delete failed"));
 }
 
 TEST_F(GCSDriverTestFixture, Concat_DeleteNotFoundIgnored) {

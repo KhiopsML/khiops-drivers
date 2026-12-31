@@ -69,6 +69,39 @@ static const char *ERR_NOT_CONNECTED = "Driver is not connected";
 static const char *ERR_NULL_ARG = "Error passing null pointer to {}";
 static const char *ERR_URL_PARSING = "Error parsing URL";
 
+void LogGcsStatusError(const std::string &operation,
+                       const std::string &bucket_name,
+                       const std::string &object_or_prefix,
+                       const gc::Status &status) {
+  GetLogger()->error(
+      "GCS {} failed (bucket: {}, object/prefix: {}): code: {}, reason: {}, "
+      "message: {}",
+      operation, bucket_name, object_or_prefix,
+      static_cast<int>(status.code()), status.error_info().reason(),
+      status.message());
+}
+
+void LogGcsStreamError(const std::string &operation,
+                       const std::string &bucket_name,
+                       const std::string &object_name) {
+  GetLogger()->error(
+      "GCS {} failed (bucket: {}, object: {}): stream operation failed",
+      operation, bucket_name, object_name);
+}
+
+// A stream closed by a failed request still holds the error status
+void LogGcsWriteStreamError(const std::string &operation,
+                            const std::string &bucket_name,
+                            const std::string &object_name,
+                            const gcs::ObjectWriteStream &writer) {
+  const gc::Status status = writer.last_status();
+  if (status.ok()) {
+    LogGcsStreamError(operation, bucket_name, object_name);
+  } else {
+    LogGcsStatusError(operation, bucket_name, object_name, status);
+  }
+}
+
 void InitHandle(Handle &h, ReaderPtr &&r_ptr) {
   h.var.reader = std::move(r_ptr);
 }
@@ -128,9 +161,10 @@ int GetGeneration(int64_t *generation, const std::string &bucket_name,
                   const std::string &filename) {
   auto metadata = client.GetObjectMetadata(bucket_name, filename);
   if (!metadata) {
-    GetLogger()->error(
-        "Failed to get generation of object (bucket: {}, filename: {}).",
-        bucket_name, filename);
+    LogGcsStatusError(
+        "GetObjectMetadata, Failed to get generation of object (bucket: " +
+            bucket_name + ", filename: " + filename + ").",
+        bucket_name, filename, metadata.status());
     return -1;
   }
   *generation = metadata->generation();
@@ -155,19 +189,21 @@ int DownloadFileRangeToBuffer(long long *sizeresult,
   if (!reader) {
     auto &o_status = reader.status();
     if (o_status.code() == gc::StatusCode::kFailedPrecondition) {
-      GetLogger()->error("The file has been updated while reading it.");
+      LogGcsStatusError(
+          "ReadObject, The file has been updated while reading it",
+          bucket_name, object_name, o_status);
       return -1;
     }
-    GetLogger()->error("Error while creating reading stream; {}",
-                       o_status.message());
+    LogGcsStatusError("ReadObject, Error while creating reading stream",
+                      bucket_name, object_name, o_status);
     return -1;
   }
 
   reader.read(buffer, end_range - start_range);
   if (reader.bad()) {
     auto &o_status = reader.status();
-    GetLogger()->error("Error while creating reading stream; {}",
-                       o_status.message());
+    LogGcsStatusError("ReadObject, Error while creating reading stream",
+                      bucket_name, object_name, o_status);
     return -1;
   }
 
@@ -374,15 +410,18 @@ bool WillSizeCountProductOverflow(size_t size, size_t count) {
 }
 
 int ListObjects(gcs::ListObjectsReader *result, const std::string &bucket_name,
-                const std::string &object_name) {
+                const std::string &object_name,
+                const std::string &operation = "ListObjects") {
   auto list = client.ListObjects(bucket_name, gcs::MatchGlob{object_name});
   auto first = list.begin();
   if (first == list.end()) {
     return -2;
   }
   if (!first->ok()) {
-    if (first->status().code() == gc::StatusCode::kNotFound)
+    if (first->status().code() == gc::StatusCode::kNotFound) {
       return -2;
+    }
+    LogGcsStatusError(operation, bucket_name, object_name, first->status());
     return -1;
   }
   *result = std::move(list);
@@ -404,18 +443,17 @@ bool HasDirectoryTrailingSlash(const char *sFilePathName) {
 // pre condition: stream is of a writing type. do not call otherwise.
 int CloseWriterStream(Handle &stream) {
   gc::StatusOr<gcs::ObjectMetadata> maybe_meta;
-  std::ostringstream err_msg_os;
 
   // close the stream to flush all remaining bytes in the put area
+  const auto &writer_h = stream.GetWriter();
   auto &writer = stream.GetWriter().writer_;
+  const std::string &bucket = writer_h.bucketname_;
+  std::string object = writer_h.filename_;
+  std::string operation = "WriteObject, Error during upload";
   writer.Close();
   maybe_meta = writer.metadata();
-  if (!maybe_meta) {
-    err_msg_os << "Error during upload";
-  } else if (HandleType::kAppend == stream.type) {
+  if (maybe_meta && HandleType::kAppend == stream.type) {
     // the tmp file is valid and ready for composition with the source
-    const auto &writer_h = stream.GetWriter();
-    const std::string &bucket = writer_h.bucketname_;
     const std::string &append_source = writer_h.filename_;
     const std::string &dest = writer_h.append_target_;
     std::vector<gcs::ComposeSourceObject> source_objects = {
@@ -428,10 +466,16 @@ int CloseWriterStream(Handle &stream) {
     // TODO: what to do with an error on Delete?
     (void)delete_status;
 
+    if (!delete_status.ok() &&
+        delete_status.code() != gc::StatusCode::kNotFound) {
+      LogGcsStatusError("DeleteObject", bucket, append_source, delete_status);
+    }
+
     // if composition failed, nothing is written, the source did not change.
     // signal it
     if (!maybe_meta) {
-      err_msg_os << "Error while uploading the data to append";
+      operation = "ComposeObject, Error while uploading the data to append";
+      object = dest;
     }
   }
 
@@ -439,8 +483,7 @@ int CloseWriterStream(Handle &stream) {
     return 0;
   }
 
-  err_msg_os << ": " << maybe_meta.status().message();
-  GetLogger()->error(err_msg_os.str());
+  LogGcsStatusError(operation, bucket, object, maybe_meta.status());
   return -1;
 }
 
@@ -498,6 +541,8 @@ int test_copyObject(const std::string &source_bucket,
   auto result =
       client.CopyObject(source_bucket, source_object, dest_bucket, dest_object);
   if (!result) {
+    LogGcsStatusError("CopyObject", source_bucket, source_object,
+                      result.status());
     return -1;
   }
   return 0;
@@ -721,8 +766,8 @@ int driver_dirExists(const char *sFilePathName) {
     return kTrue;
   }
   if (maybe_dir.status().code() != gc::StatusCode::kNotFound) {
-    GetLogger()->debug("Slash directory object lookup failed: {}",
-                       maybe_dir.status().message());
+    LogGcsStatusError("GetObjectMetadata, Slash directory object lookup failed",
+                      parsedUri.bucket, dir_prefix, maybe_dir.status());
   }
 
   auto objects =
@@ -738,7 +783,8 @@ int driver_dirExists(const char *sFilePathName) {
     if (it->status().code() == gc::StatusCode::kNotFound) {
       return kFalse;
     }
-    GetLogger()->error("Error checking if directory exists");
+    LogGcsStatusError("ListObjects, Error checking if directory exists",
+                      parsedUri.bucket, dir_prefix, it->status());
     return kFalse;
   }
 
@@ -757,7 +803,9 @@ int ReadHeader(std::string *headerResult, const std::string &bucket_name,
   std::string line;
   std::getline(stream, line, '\n');
   if (stream.bad()) {
-    GetLogger()->error("Failed to read header; stream reported bad status.");
+    LogGcsStatusError(
+        "ReadObject, Failed to read header; stream reported bad status.",
+        bucket_name, filename, stream.status());
     return -1;
   }
   if (!stream.eof()) {
@@ -850,6 +898,8 @@ int GetFileSize(long long *sizeresult, const std::string &bucket_name,
   std::vector<long long> filesizes;
   for (; list_it != list_end; list_it++) {
     if (!(*list_it)) {
+      LogGcsStatusError("ListObjects", bucket_name, object_name,
+                        list_it->status());
       return -1;
     }
     filenames.push_back((*list_it)->name());
@@ -954,6 +1004,8 @@ int MakeReaderPtr(ReaderPtr *result, std::string bucketname,
   auto list_it = objects.begin();
   for (; list_it != list_end; list_it++) {
     if (!(*list_it)) {
+      LogGcsStatusError("ListObjects", bucketname, objectname,
+                        list_it->status());
       return -1;
     }
     filenames.push_back((*list_it)->name());
@@ -1031,7 +1083,8 @@ int MakeWriterPtr(WriterPtr *result, std::string bucketname,
                   std::string objectname) {
   auto writer = client.WriteObject(bucketname, objectname);
   if (!writer) {
-    GetLogger()->error("Failed to get object writer.");
+    LogGcsWriteStreamError("WriteObject, Failed to get object writer.",
+                           bucketname, objectname, writer);
     return -1;
   }
   WriterPtr writer_struct{new Writer};
@@ -1157,12 +1210,18 @@ void *driver_fopen(const char *filename, char mode) {
     auto list_it = objects.begin();
     const auto list_end = objects.end();
     auto to_last_item = list_it;
-    list_it++;
-    while (list_end != list_it) {
+    bool list_failed = false;
+    while (list_it != list_end) {
+      if (!list_it->ok()) {
+        LogGcsStatusError("ListObjects", names.bucket, names.object,
+                          list_it->status());
+        list_failed = true;
+        break;
+      }
       to_last_item = list_it;
       list_it++;
     }
-    if (!to_last_item->ok()) {
+    if (list_failed) {
       // data is unusable
       registration_code = -1;
       err_msg = "Error opening file in append mode";
@@ -1432,7 +1491,9 @@ long long int driver_fwrite(const void *ptr, size_t size, size_t count,
   gcs::ObjectWriteStream &writer = stream_h.GetWriter().writer_;
   writer.write(static_cast<const char *>(ptr), to_write);
   if (writer.bad()) {
-    GetLogger()->error("Error during upload");
+    LogGcsWriteStreamError("WriteObject, Error during upload",
+                           stream_h.GetWriter().bucketname_,
+                           stream_h.GetWriter().filename_, writer);
     return kFailure;
   }
   GetLogger()->debug("Write status after write: good {}, bad {}, fail {}",
@@ -1467,7 +1528,9 @@ int driver_fflush(void *stream) {
 
   auto &out_stream = stream_h.GetWriter().writer_;
   if (!out_stream.flush()) {
-    GetLogger()->error("Error during upload");
+    LogGcsWriteStreamError("WriteObject, Error during upload",
+                           stream_h.GetWriter().bucketname_,
+                           stream_h.GetWriter().filename_, out_stream);
     return kFailure;
   }
 
@@ -1503,18 +1566,19 @@ int driver_remove(const char *filename) {
 
   google::cloud::storage::v2_37::ListObjectsReader objects;
   int c;
-  if ((c = ListObjects(&objects, names.bucket, names.object))) {
+  if ((c = ListObjects(&objects, names.bucket, names.object,
+                       "ListObjects, Error listing objects to delete"))) {
     if (c == -2) {
       return kOtherSuccess; // aucun objet correspondant : rien à faire
     }
-    GetLogger()->error("Error listing objects to delete");
     return kOtherFailure;
   }
 
   bool failure_detected = false;
   for (auto it = objects.begin(); it != objects.end(); ++it) {
     if (!*it) {
-      GetLogger()->error("Error iterating objects to delete");
+      LogGcsStatusError("ListObjects, Error iterating objects to delete",
+                        names.bucket, names.object, it->status());
       failure_detected = true;
       continue;
     }
@@ -1522,7 +1586,9 @@ int driver_remove(const char *filename) {
     const std::string &object_name = (*it)->name();
     const auto status = client.DeleteObject(names.bucket, object_name);
     if (!status.ok() && status.code() != gc::StatusCode::kNotFound) {
-      GetLogger()->error("Error deleting object '{}'", object_name);
+      LogGcsStatusError("DeleteObject, Error deleting object '" + object_name +
+                            "'",
+                        names.bucket, object_name, status);
       failure_detected = true;
     }
   }
@@ -1563,7 +1629,9 @@ int driver_rmdir(const char *filename) {
       if (it->status().code() == gc::StatusCode::kNotFound) {
         break;
       }
-      GetLogger()->error("Error iterating objects to delete in directory");
+      LogGcsStatusError(
+          "ListObjects, Error iterating objects to delete in directory",
+          names.bucket, dir_prefix, it->status());
       failure_detected = true;
       continue;
     }
@@ -1571,8 +1639,9 @@ int driver_rmdir(const char *filename) {
     const std::string &object_name = (*it)->name();
     const auto status = client.DeleteObject(names.bucket, object_name);
     if (!status.ok() && status.code() != gc::StatusCode::kNotFound) {
-      GetLogger()->error("Error deleting object '{}' while removing directory",
-                         object_name);
+      LogGcsStatusError("DeleteObject, Error deleting object '" + object_name +
+                            "' while removing directory",
+                        names.bucket, object_name, status);
       failure_detected = true;
     }
   }
@@ -1607,13 +1676,16 @@ int driver_mkdir(const char *filename) {
 
   auto writer = client.WriteObject(names.bucket, dir_object_name);
   if (!writer || !writer.IsOpen()) {
-    GetLogger()->error("Failed to create slash directory object");
+    LogGcsWriteStreamError("WriteObject, Failed to create slash directory object",
+                           names.bucket, dir_object_name, writer);
     return kOtherFailure;
   }
 
   writer.Close();
-  if (!writer.metadata()) {
-    GetLogger()->error("Failed to finalize slash directory object");
+  auto metadata = writer.metadata();
+  if (!metadata) {
+    LogGcsStatusError("WriteObject, Failed to finalize slash directory object",
+                      names.bucket, dir_object_name, metadata.status());
     return kOtherFailure;
   }
 
@@ -1683,10 +1755,12 @@ int driver_copyToLocal(const char *sSourceFilePathName,
   std::vector<char> waste;
 
   auto read_and_write = [&](gcs::ObjectReadStream &from,
+                            const std::string &object_name,
                             bool skip_header = false,
                             std::streamsize header_size = 0) {
     if (!from) {
-      GetLogger()->error("Error initializing download stream");
+      LogGcsStatusError("ReadObject, Error initializing download stream",
+                        bucket_name, object_name, from.status());
       return false;
     }
 
@@ -1699,9 +1773,14 @@ int driver_copyToLocal(const char *sSourceFilePathName,
         if (from.eof()) {
           err_msg = "Error reading header. Shorter header than expected";
         } else if (from.bad()) {
-          err_msg = "Error reading header. Read failed";
+          LogGcsStatusError("ReadObject, Error reading header. Read failed",
+                            bucket_name, object_name, from.status());
+          return false;
         }
-        GetLogger()->error(err_msg);
+        if (!err_msg.empty()) {
+          GetLogger()->error("{} (bucket: {}, object: {})", err_msg,
+                             bucket_name, object_name);
+        }
         return false;
       }
     }
@@ -1720,13 +1799,14 @@ int driver_copyToLocal(const char *sSourceFilePathName,
       // short read, copy what remains, if any
       const std::streamsize rem = from.gcount();
       if (rem > 0 && !file_stream.write(buf_data, rem)) {
-        // something went wrong on write side, abort
+        //   something went wrong on write side, abort
         GetLogger()->error("Error while writing data to local file");
         return false;
       }
     } else if (from.bad()) {
       // something went wrong on read side
-      GetLogger()->error("Error while reading from cloud storage");
+      LogGcsStatusError("ReadObject, Error while reading from cloud storage",
+                        bucket_name, object_name, from.status());
       return false;
     }
 
@@ -1736,7 +1816,7 @@ int driver_copyToLocal(const char *sSourceFilePathName,
   auto operation = [&](gcs::ObjectReadStream &from, const std::string &filename,
                        bool skip_header = false, tOffset header_size = 0) {
     from = client.ReadObject(bucket_name, filename);
-    bool res = read_and_write(from, skip_header, header_size);
+    bool res = read_and_write(from, filename, skip_header, header_size);
     from.Close();
     return res;
   };
@@ -1805,7 +1885,9 @@ int driver_copyFromLocal(const char *sSourceFilePathName,
   // Create a WriteObject stream
   auto writer = client.WriteObject(names.bucket, names.object);
   if (!writer || !writer.IsOpen()) {
-    GetLogger()->error("Error initializing upload stream to remote storage");
+    LogGcsWriteStreamError(
+        "WriteObject, Error initializing upload stream to remote storage",
+        names.bucket, names.object, writer);
     return kOtherFailure;
   }
 
@@ -1819,13 +1901,15 @@ int driver_copyFromLocal(const char *sSourceFilePathName,
   }
   // what made the process stop?
   if (!writer) {
-    GetLogger()->error("Error while copying to remote storage");
+    LogGcsStatusError("WriteObject, Error while copying to remote storage",
+                      names.bucket, names.object, writer.last_status());
     return kOtherFailure;
   } else if (file_stream.eof()) {
     // copy what remains in the buffer
     const auto rem = file_stream.gcount();
     if (rem > 0 && !writer.write(buf_data, rem)) {
-      GetLogger()->error("Error while copying to remote storage");
+      LogGcsStatusError("WriteObject, Error while copying to remote storage",
+                        names.bucket, names.object, writer.last_status());
       return kOtherFailure;
     }
   } else if (file_stream.bad()) {
@@ -1838,7 +1922,8 @@ int driver_copyFromLocal(const char *sSourceFilePathName,
 
   auto &maybe_meta = writer.metadata();
   if (!(maybe_meta)) {
-    GetLogger()->error("Error during file upload to remote storage");
+    LogGcsStatusError("WriteObject, Error during file upload to remote storage",
+                      names.bucket, names.object, maybe_meta.status());
     return kOtherFailure;
   }
 
@@ -1922,7 +2007,10 @@ int driver_concat(const char *sDestFilePathName,
     auto maybe_compose =
         client.ComposeObject(bucket, sourceObjects, dest_object);
     if (!maybe_compose) {
-      GetLogger()->error("Error during composition to {}", dest_object);
+      LogGcsStatusError("ComposeObject, Error during composition to " +
+                            dest_object,
+                        bucket, dest_object,
+                        maybe_compose.status());
       return false;
     }
 
@@ -1931,7 +2019,9 @@ int driver_concat(const char *sDestFilePathName,
       auto delete_status = client.DeleteObject(bucket, source);
       if (!delete_status.ok() &&
           delete_status.code() != gc::StatusCode::kNotFound) {
-        GetLogger()->error("Error deleting source file '{}'", source);
+        LogGcsStatusError("DeleteObject, Error deleting source file '" + source +
+                              "'",
+                          bucket, source, delete_status);
         failure_detected = true;
       }
     }
@@ -2000,7 +2090,12 @@ int driver_concat(const char *sDestFilePathName,
 
     if (!compose_and_delete(batch, new_result)) {
       // Clean up current_result on failure
-      client.DeleteObject(bucket, current_result);
+      auto delete_status = client.DeleteObject(bucket, current_result);
+      if (!delete_status.ok() &&
+          delete_status.code() != gc::StatusCode::kNotFound) {
+        LogGcsStatusError("DeleteObject", bucket, current_result,
+                          delete_status);
+      }
       return kOtherFailure;
     }
 
@@ -2015,8 +2110,14 @@ int driver_concat(const char *sDestFilePathName,
   auto maybe_copy =
       client.CopyObject(bucket, current_result, bucket, names.object);
   if (!maybe_copy) {
-    GetLogger()->error("Error renaming final result to destination");
-    client.DeleteObject(bucket, current_result);
+    LogGcsStatusError("CopyObject, Error renaming final result to destination",
+                      bucket, current_result, maybe_copy.status());
+    auto delete_status = client.DeleteObject(bucket, current_result);
+    if (!delete_status.ok() &&
+        delete_status.code() != gc::StatusCode::kNotFound) {
+      LogGcsStatusError("DeleteObject, Error deleting final temporary file",
+                        bucket, current_result, delete_status);
+    }
     return kOtherFailure;
   }
 
@@ -2024,7 +2125,8 @@ int driver_concat(const char *sDestFilePathName,
   auto delete_status = client.DeleteObject(bucket, current_result);
   if (!delete_status.ok() &&
       delete_status.code() != gc::StatusCode::kNotFound) {
-    GetLogger()->error("Error deleting final temporary file");
+    LogGcsStatusError("DeleteObject, Error deleting final temporary file",
+                      bucket, current_result, delete_status);
     failure_detected = true;
   }
 
@@ -2112,8 +2214,13 @@ int driver_composeMultifile(const char *sDestFilePathName,
         );
 
     if (!maybe_copy) {
-      GetLogger()->error("Error renaming '{}' to '{}'", sSourceFilePathNames[i],
-                         new_object_name);
+      LogGcsStatusError(
+          "CopyObject, Error renaming '" +
+              std::string(sSourceFilePathNames[i]) + "' to '" +
+              new_object_name + "'",
+          dest_bucket,
+          std::string(sSourceFilePathNames[i]) + " -> " + new_object_name,
+          maybe_copy.status());
       failure_detected = true;
       continue;
     }
@@ -2123,8 +2230,10 @@ int driver_composeMultifile(const char *sDestFilePathName,
         client.DeleteObject(dest_bucket, sSourceFilePathNames[i]);
     if (!delete_status.ok() &&
         delete_status.code() != gc::StatusCode::kNotFound) {
-      GetLogger()->error("Error deleting original file '{}'",
-                         sSourceFilePathNames[i]);
+      LogGcsStatusError("DeleteObject, Error deleting original file '" +
+                            std::string(sSourceFilePathNames[i]) + "'",
+                        dest_bucket,
+                        sSourceFilePathNames[i], delete_status);
       failure_detected = true;
     }
   }
